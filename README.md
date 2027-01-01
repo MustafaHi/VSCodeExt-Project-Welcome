@@ -3,7 +3,7 @@
 Replaces the default VS Code Welcome tab with a flat, modular project management dashboard featuring customizable panels, local persistence, and Git-aware folder launching.
 
 ## Features
-- **Modular Panel Grid (`+ Add panel` & `Customize`)**: Add, remove, and reorder panels — saved in VS Code `globalState`.
+- **Modular Panel Grid (`+ Add panel` & `Customize`)**: Add, remove (in Customize mode), drag-and-drop reorder, and resize cards across the 12-column grid (mouse corner handle or keyboard `ArrowLeft`/`ArrowRight`; double-click or `Enter`/`Home` to reset) — saved in VS Code `globalState`.
 - **Included Demo Panels**: Projects (`List` or `Cards` view with optional embedded project icons), Workspace Tasks (with quick-add), 26-week GitHub Contributions heatmap, Sprint Summary, Weekly Velocity bars, Pull Requests, Recent Activity, and Scratchpad.
 - **Visual Toggles**:
   - **Palettes**: `Graphite` (dark), `Daylight` (light), `Nord` (arctic)

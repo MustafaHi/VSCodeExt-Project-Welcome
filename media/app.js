@@ -33,6 +33,7 @@ const DEFAULT_STATE = {
   customizing: false,
   selectedProjectId: "aurora",
   panels: ["projects", "tasks", "github", "health", "velocity", "prs"],
+  panelSizes: {},
   notes: "// release checklist\n- tighten PR retry cap\n- merge panel reorder state\n- tag v0.4.0",
   projects: [
     {
@@ -161,6 +162,7 @@ function mergeState(parsed) {
     ...structuredClone(DEFAULT_STATE),
     ...(parsed || {}),
     panels: Array.isArray(parsed?.panels) ? parsed.panels : [...DEFAULT_STATE.panels],
+    panelSizes: parsed?.panelSizes && typeof parsed.panelSizes === "object" ? { ...parsed.panelSizes } : {},
     projects: Array.isArray(parsed?.projects) && parsed.projects.length ? parsed.projects : structuredClone(DEFAULT_STATE.projects),
   };
 }
@@ -229,20 +231,20 @@ function applyVisualFlags(persist = true) {
 
 function renderProjectIcon(p, lg = false) {
   if (!state.showIcons) return "";
-  if (p.iconDataUrl) {
-    return `<span class="proj-icon ${lg ? "proj-icon--lg" : ""}" aria-hidden="true"><img src="${p.iconDataUrl}" alt="" style="width:16px;height:16px;object-fit:contain;border-radius:3px;" /></span>`;
+  if (typeof p.iconDataUrl === "string" && p.iconDataUrl.startsWith("data:image/")) {
+    return `<span class="proj-icon ${lg ? "proj-icon--lg" : ""}" aria-hidden="true"><img src="${escHtml(p.iconDataUrl)}" alt="" style="width:16px;height:16px;object-fit:contain;border-radius:3px;" /></span>`;
   }
   const svg = p.icon && PROJECT_ICONS[p.icon] ? PROJECT_ICONS[p.icon] : escHtml(p.name[0].toUpperCase());
   return `<span class="proj-icon ${lg ? "proj-icon--lg" : ""}" aria-hidden="true">${svg}</span>`;
 }
 
 function panelTools(id, idx) {
+  if (!state.customizing) return "";
   return `
     <div class="panel__tools">
-      ${state.customizing ? `
-        <button type="button" class="icon-ctrl" data-move="${id}" data-dir="-1" title="Move left" ${idx === 0 ? "disabled" : ""}>←</button>
-        <button type="button" class="icon-ctrl" data-move="${id}" data-dir="1" title="Move right" ${idx === state.panels.length - 1 ? "disabled" : ""}>→</button>
-      ` : ""}
+      <button type="button" class="icon-ctrl icon-ctrl--drag" data-drag-handle="${id}" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</button>
+      <button type="button" class="icon-ctrl" data-move="${id}" data-dir="-1" title="Move left" ${idx === 0 ? "disabled" : ""}>←</button>
+      <button type="button" class="icon-ctrl" data-move="${id}" data-dir="1" title="Move right" ${idx === state.panels.length - 1 ? "disabled" : ""}>→</button>
       <button type="button" class="icon-ctrl icon-ctrl--del" data-remove="${id}" title="Remove panel" aria-label="Remove panel">×</button>
     </div>`;
 }
@@ -463,12 +465,57 @@ function renderPanel(def, idx) {
   return "";
 }
 
+function getPanelSpan(def) {
+  const custom = state.panelSizes?.[def?.id]?.span;
+  if (Number.isInteger(custom) && custom >= 3 && custom <= 12) return custom;
+  return Number((def?.span || "span-6").replace("span-", "")) || 6;
+}
+
+let hasRenderedGridOnce = false;
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function renderGridWithFlip(mutate) {
+  const grid = document.getElementById("panelGrid");
+  const prevRects = new Map();
+  if (grid && !prefersReducedMotion()) {
+    grid.querySelectorAll(".panel[data-panel-id]").forEach((el) => {
+      prevRects.set(el.dataset.panelId, el.getBoundingClientRect());
+    });
+  }
+
+  mutate();
+  renderGrid();
+
+  if (grid && prevRects.size && !prefersReducedMotion()) {
+    grid.querySelectorAll(".panel[data-panel-id]").forEach((el) => {
+      const prev = prevRects.get(el.dataset.panelId);
+      if (!prev) return;
+      const next = el.getBoundingClientRect();
+      const dx = prev.left - next.left;
+      const dy = prev.top - next.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      el.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px)` },
+          { transform: "translate(0, 0)" },
+        ],
+        { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
+      );
+    });
+  }
+}
+
 function renderGrid() {
   const grid = document.getElementById("panelGrid");
   const empty = document.getElementById("emptyGrid");
   if (!grid || !empty) return;
 
   grid.classList.toggle("is-customizing", state.customizing);
+  if (!hasRenderedGridOnce) {
+    grid.classList.add("is-initial-enter");
+    hasRenderedGridOnce = true;
+    setTimeout(() => grid.classList.remove("is-initial-enter"), 550);
+  }
   document.getElementById("btnCustomize")?.classList.toggle("is-active", state.customizing);
   const custLabel = document.getElementById("customizeLabel");
   if (custLabel) custLabel.textContent = state.customizing ? "Done" : "Customize";
@@ -490,7 +537,15 @@ function renderGrid() {
     .map((id, idx) => {
       const def = PANEL_CATALOG.find((p) => p.id === id);
       if (!def) return "";
-      return `<article class="panel ${def.span}" data-panel-id="${def.id}" data-hue-tone="${def.tone || "slate"}">${renderPanel(def, idx)}</article>`;
+      const currentSpan = getPanelSpan(def);
+      const spanClass = `span-${currentSpan}`;
+      const custom = state.panelSizes?.[def.id];
+      const heightDecl = custom && Number.isFinite(custom.height) && custom.height >= 160 ? `min-height:${Math.round(custom.height)}px;` : "";
+      const inlineStyle = `style="--i:${idx};${heightDecl}"`;
+      const resizeHandle = state.customizing
+        ? `<div class="panel__resize-handle" data-resize="${def.id}" role="slider" tabindex="0" aria-label="Resize ${escHtml(def.title)} width" aria-valuemin="3" aria-valuemax="12" aria-valuenow="${currentSpan}" title="Drag to resize · Double-click or Enter to reset"></div>`
+        : "";
+      return `<article class="panel ${spanClass}" data-panel-id="${def.id}" data-hue-tone="${def.tone || "slate"}" draggable="true" ${inlineStyle}>${renderPanel(def, idx)}${resizeHandle}</article>`;
     })
     .join("");
 
@@ -748,9 +803,11 @@ function bindEvents() {
 
     const rem = e.target.closest("[data-remove]");
     if (rem) {
-      state.panels = state.panels.filter((p) => p !== rem.dataset.remove);
-      saveState();
-      renderGrid();
+      if (!state.customizing) return;
+      renderGridWithFlip(() => {
+        state.panels = state.panels.filter((p) => p !== rem.dataset.remove);
+        saveState();
+      });
       showToast("Panel removed");
       return;
     }
@@ -760,9 +817,10 @@ function bindEvents() {
       const idx = state.panels.indexOf(mov.dataset.move);
       const next = idx + Number(mov.dataset.dir);
       if (idx >= 0 && next >= 0 && next < state.panels.length) {
-        [state.panels[idx], state.panels[next]] = [state.panels[next], state.panels[idx]];
-        saveState();
-        renderGrid();
+        renderGridWithFlip(() => {
+          [state.panels[idx], state.panels[next]] = [state.panels[next], state.panels[idx]];
+          saveState();
+        });
       }
       return;
     }
@@ -785,6 +843,8 @@ function bindEvents() {
       openPalette();
     }
   });
+
+  bindGridInteractions();
 
   // Extension host messages
   window.addEventListener("message", (event) => {
@@ -827,6 +887,224 @@ function bindEvents() {
       pendingPickedIcon = msg.project.iconDataUrl || null;
       if (pendingPickedIcon) showToast("Detected project icon from folder");
     }
+  });
+}
+
+function bindGridInteractions() {
+  const grid = document.getElementById("panelGrid");
+  if (!grid) return;
+
+  let draggedId = null;
+  let pointerTarget = null;
+  let activeResize = null;
+
+  grid.addEventListener("pointerdown", (e) => {
+    pointerTarget = e.target;
+
+    const handle = e.target.closest("[data-resize]");
+    if (!handle || !state.customizing) return;
+
+    const panel = handle.closest(".panel[data-panel-id]");
+    if (!panel) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const id = panel.dataset.panelId;
+    const def = PANEL_CATALOG.find((p) => p.id === id);
+    const gridRect = grid.getBoundingClientRect();
+    const panelRect = panel.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(grid).columnGap) || 13;
+    const colWidth = Math.max(1, (gridRect.width - gap * 11) / 12);
+    const currentSpan = getPanelSpan(def);
+
+    const badge = document.createElement("span");
+    badge.className = "panel__resize-badge mono";
+    badge.textContent = `${currentSpan}/12`;
+    panel.appendChild(badge);
+    panel.classList.add("is-resizing");
+    grid.classList.add("is-resizing-grid");
+
+    activeResize = {
+      id,
+      panel,
+      handle,
+      badge,
+      startX: e.clientX,
+      startY: e.clientY,
+      startWidth: panelRect.width,
+      startHeight: panelRect.height,
+      colWidth,
+      gap,
+      span: currentSpan,
+      height: state.panelSizes?.[id]?.height || null,
+      movedHeight: false,
+      pointerId: e.pointerId,
+    };
+
+    try { handle.setPointerCapture(e.pointerId); } catch {}
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!activeResize) return;
+    const dx = e.clientX - activeResize.startX;
+    const dy = e.clientY - activeResize.startY;
+
+    const rawSpan = Math.round((activeResize.startWidth + dx + activeResize.gap) / (activeResize.colWidth + activeResize.gap));
+    const nextSpan = Math.max(3, Math.min(12, rawSpan));
+    if (nextSpan !== activeResize.span) {
+      for (let s = 3; s <= 12; s++) activeResize.panel.classList.remove(`span-${s}`);
+      activeResize.panel.classList.add(`span-${nextSpan}`);
+      activeResize.span = nextSpan;
+      activeResize.badge.textContent = `${nextSpan}/12`;
+    }
+
+    if (Math.abs(dy) > 12 || activeResize.movedHeight) {
+      activeResize.movedHeight = true;
+      const nextHeight = Math.max(160, Math.min(900, Math.round(activeResize.startHeight + dy)));
+      activeResize.panel.style.minHeight = `${nextHeight}px`;
+      activeResize.height = nextHeight;
+      activeResize.badge.textContent = `${activeResize.span}/12 · ${nextHeight}px`;
+    }
+  });
+
+  const finishResize = () => {
+    if (!activeResize) return;
+    const { id, panel, handle, badge, span, height, movedHeight, pointerId } = activeResize;
+    panel.classList.remove("is-resizing");
+    grid.classList.remove("is-resizing-grid");
+    badge.remove();
+    try { handle.releasePointerCapture(pointerId); } catch {}
+
+    if (!state.panelSizes || typeof state.panelSizes !== "object") state.panelSizes = {};
+    const prev = state.panelSizes[id] || {};
+    state.panelSizes[id] = {
+      ...prev,
+      span,
+      ...(movedHeight && height ? { height } : {}),
+    };
+    activeResize = null;
+    pointerTarget = null;
+    saveState();
+  };
+
+  window.addEventListener("pointerup", finishResize);
+  window.addEventListener("pointercancel", finishResize);
+
+  grid.addEventListener("dblclick", (e) => {
+    const handle = e.target.closest("[data-resize]");
+    if (!handle || !state.customizing) return;
+    const id = handle.dataset.resize;
+    if (state.panelSizes && state.panelSizes[id]) {
+      delete state.panelSizes[id];
+      saveState();
+      renderGridWithFlip(() => {});
+      showToast("Panel size reset");
+    }
+  });
+
+  grid.addEventListener("keydown", (e) => {
+    const handle = e.target.closest("[data-resize]");
+    if (!handle || !state.customizing) return;
+    const id = handle.dataset.resize;
+    const def = PANEL_CATALOG.find((p) => p.id === id);
+    const currentSpan = getPanelSpan(def);
+
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const nextSpan = Math.max(3, Math.min(12, currentSpan + (e.key === "ArrowRight" ? 1 : -1)));
+      if (nextSpan !== currentSpan) {
+        if (!state.panelSizes || typeof state.panelSizes !== "object") state.panelSizes = {};
+        state.panelSizes[id] = { ...(state.panelSizes[id] || {}), span: nextSpan };
+        saveState();
+        renderGridWithFlip(() => {});
+        grid.querySelector(`[data-resize="${id}"]`)?.focus();
+      }
+    } else if (e.key === "Enter" || e.key === "Home") {
+      e.preventDefault();
+      if (state.panelSizes && state.panelSizes[id]) {
+        delete state.panelSizes[id];
+        saveState();
+        renderGridWithFlip(() => {});
+        grid.querySelector(`[data-resize="${id}"]`)?.focus();
+        showToast("Panel size reset");
+      }
+    }
+  });
+
+  // Drag-and-drop card reordering
+  grid.addEventListener("dragstart", (e) => {
+    const panel = e.target.closest(".panel[data-panel-id]");
+    if (!panel || activeResize) {
+      e.preventDefault();
+      return;
+    }
+
+    const origin = pointerTarget || e.target;
+    const isInteractive = origin.closest("input, textarea, select, button:not([data-drag-handle]), a, [data-resize], .gh-cell, .vel-col");
+    if (isInteractive) {
+      e.preventDefault();
+      return;
+    }
+
+    draggedId = panel.dataset.panelId;
+    panel.classList.add("is-dragging");
+    grid.classList.add("is-dragging-grid");
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", draggedId);
+    }
+  });
+
+  grid.addEventListener("dragover", (e) => {
+    if (!draggedId) return;
+    const target = e.target.closest(".panel[data-panel-id]");
+    if (!target) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+
+    grid.querySelectorAll(".panel.is-drag-over").forEach((el) => {
+      if (el !== target) el.classList.remove("is-drag-over");
+    });
+    if (target.dataset.panelId !== draggedId) {
+      target.classList.add("is-drag-over");
+    }
+  });
+
+  grid.addEventListener("dragleave", (e) => {
+    const target = e.target.closest(".panel[data-panel-id]");
+    if (!target) return;
+    if (!target.contains(e.relatedTarget)) {
+      target.classList.remove("is-drag-over");
+    }
+  });
+
+  grid.addEventListener("drop", (e) => {
+    if (!draggedId) return;
+    const target = e.target.closest(".panel[data-panel-id]");
+    e.preventDefault();
+    const targetId = target?.dataset.panelId;
+    if (targetId && targetId !== draggedId) {
+      const fromIdx = state.panels.indexOf(draggedId);
+      const toIdx = state.panels.indexOf(targetId);
+      if (fromIdx >= 0 && toIdx >= 0) {
+        renderGridWithFlip(() => {
+          const [moved] = state.panels.splice(fromIdx, 1);
+          state.panels.splice(toIdx, 0, moved);
+          saveState();
+        });
+      }
+    }
+    draggedId = null;
+  });
+
+  grid.addEventListener("dragend", () => {
+    draggedId = null;
+    pointerTarget = null;
+    grid.classList.remove("is-dragging-grid");
+    grid.querySelectorAll(".panel.is-dragging, .panel.is-drag-over").forEach((el) => {
+      el.classList.remove("is-dragging", "is-drag-over");
+    });
   });
 }
 
