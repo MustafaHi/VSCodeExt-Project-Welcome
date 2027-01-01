@@ -12,13 +12,22 @@ Replaces the default VS Code Welcome tab with a flat, modular project management
   - **Project icons**: Automatically displays a project's local `icon.svg` / `icon.png` / `favicon` when added from disk, falling back to an icon or initial badge
 - **Real VS Code Actions**: Open folders, clone repositories, create new files, open recent workspaces, auto-detect `.git/HEAD` branches, and toggle `meridian.showOnStartup`.
 
+## Architecture
+- **Extension Host** (`extension.js`): Manages VS Code commands, settings, `globalState` persistence, async `.git/HEAD` branch detection, and local project icon discovery (32 KB cap).
+- **Webview UI** (`webview-src/`): Built with **Svelte 5** and bundled with **Vite** into `media/dist/` (`index.html`, `app.js`, `styles.css`).
+
 ## Run Locally
-1. Open `C:\Users\musta\Documents\Projects\vsCodeExt\ProjectWelcome` in VS Code.
-2. Press **F5** to launch the Extension Development Host.
-3. Run **Meridian: Open Welcome Screen** from the Command Palette (`Ctrl+Shift+P`), or restart to see it auto-open on startup.
+1. Install dependencies and build the webview bundle:
+   ```powershell
+   npm install && npm run build
+   ```
+2. Open `C:\Users\musta\Documents\Projects\vsCodeExt\ProjectWelcome` in VS Code.
+3. Press **F5** to launch the Extension Development Host.
+4. Run **Meridian: Open Welcome Screen** from the Command Palette (`Ctrl+Shift+P`), or restart to see it auto-open on startup.
 
 ## Package as `.vsix`
 ```powershell
+npm install && npm run build
 npx @vscode/vsce package
 code --install-extension meridian-welcome-0.1.0.vsix
 ```

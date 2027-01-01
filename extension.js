@@ -115,7 +115,9 @@ function showWelcomePanel(context) {
   }
 
   webviewReady = false;
-  const mediaRoot = vscode.Uri.file(path.join(context.extensionPath, "media"));
+  const distRoot = vscode.Uri.file(
+    path.join(context.extensionPath, "media", "dist")
+  );
 
   activePanel = vscode.window.createWebviewPanel(
     "meridianWelcome",
@@ -123,7 +125,7 @@ function showWelcomePanel(context) {
     vscode.ViewColumn.One,
     {
       enableScripts: true,
-      localResourceRoots: [mediaRoot],
+      localResourceRoots: [distRoot],
     }
   );
 
@@ -169,6 +171,13 @@ async function handleMessage(context, msg) {
     }
     case "saveState": {
       if (msg.state && typeof msg.state === "object" && !Array.isArray(msg.state)) {
+        const serialized = JSON.stringify(msg.state);
+        if (Buffer.byteLength(serialized, "utf8") > 2 * 1024 * 1024) {
+          vscode.window.showWarningMessage(
+            "Meridian state was not saved because it exceeds the 2 MB limit."
+          );
+          break;
+        }
         await context.globalState.update(STATE_KEY, msg.state);
       }
       break;
@@ -330,16 +339,31 @@ async function detectProjectIconDataUrl(folderPath) {
  * @param {vscode.ExtensionContext} context
  * @param {vscode.Webview} webview
  */
-function getWebviewHtml(context, webview) {
-  const htmlPath = path.join(context.extensionPath, "media", "index.html");
-  let html = fs.readFileSync(htmlPath, "utf8");
+function getBuildMissingHtml(csp, detail) {
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="${csp}" />
+    <title>Welcome</title>
+  </head>
+  <body style="font-family: var(--vscode-font-family, sans-serif); padding: 2rem; color: var(--vscode-editor-foreground, #e5e7eb); background: var(--vscode-editor-background, #18181b);">
+    <h2>Meridian Welcome build missing</h2>
+    <p>${detail}</p>
+    <p>Run <code>npm install &amp;&amp; npm run build</code> in the extension directory, then reload the window.</p>
+  </body>
+</html>`;
+}
 
-  const stylesUri = webview.asWebviewUri(
-    vscode.Uri.file(path.join(context.extensionPath, "media", "styles.css"))
-  );
-  const scriptUri = webview.asWebviewUri(
-    vscode.Uri.file(path.join(context.extensionPath, "media", "app.js"))
-  );
+/**
+ * @param {vscode.ExtensionContext} context
+ * @param {vscode.Webview} webview
+ */
+function getWebviewHtml(context, webview) {
+  const distDir = path.join(context.extensionPath, "media", "dist");
+  const htmlPath = path.join(distDir, "index.html");
+  const stylesPath = path.join(distDir, "styles.css");
+  const scriptPath = path.join(distDir, "app.js");
   const nonce = crypto.randomBytes(16).toString("hex");
   const csp = [
     `default-src 'none'`,
@@ -349,13 +373,51 @@ function getWebviewHtml(context, webview) {
     `script-src 'nonce-${nonce}'`,
   ].join("; ");
 
+  const missingFiles = [
+    ["index.html", htmlPath],
+    ["styles.css", stylesPath],
+    ["app.js", scriptPath],
+  ]
+    .filter(([, filePath]) => !fs.existsSync(filePath))
+    .map(([name]) => `media/dist/${name}`);
+
+  if (missingFiles.length > 0) {
+    const list = missingFiles.join(", ");
+    vscode.window.showErrorMessage(
+      `Meridian webview build missing (${list}). Run \`npm run build\` first.`
+    );
+    return getBuildMissingHtml(
+      csp,
+      `Could not find <code>${list}</code>.`
+    );
+  }
+
+  let html = fs.readFileSync(htmlPath, "utf8");
+
+  const stylesUri = webview.asWebviewUri(vscode.Uri.file(stylesPath));
+  const scriptUri = webview.asWebviewUri(vscode.Uri.file(scriptPath));
+
+  const stylesRegex = /\bhref=(["'])(?:\.\/)?styles\.css\1/;
+  const scriptRegex = /\bsrc=(["'])(?:\.\/)?app\.js\1/;
+
+  if (!stylesRegex.test(html) || !scriptRegex.test(html)) {
+    vscode.window.showErrorMessage(
+      "Meridian webview build (media/dist/index.html) is missing expected styles.css or app.js references. Run `npm run build` again."
+    );
+    return getBuildMissingHtml(
+      csp,
+      "<code>media/dist/index.html</code> is missing expected <code>styles.css</code> or <code>app.js</code> references."
+    );
+  }
+
   html = html
     .replace(
-      "<head>",
-      `<head>\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`
+      /<head(\s[^>]*)?>/i,
+      (match) => `${match}\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`
     )
-    .replace('href="styles.css"', `href="${stylesUri}"`)
-    .replace('src="app.js"', `nonce="${nonce}" src="${scriptUri}"`);
+    .replace(/\s+crossorigin(?:="[^"]*")?/gi, "")
+    .replace(stylesRegex, `href="${stylesUri}"`)
+    .replace(scriptRegex, `nonce="${nonce}" src="${scriptUri}"`);
 
   return html;
 }
