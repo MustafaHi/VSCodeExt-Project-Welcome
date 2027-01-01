@@ -92,7 +92,6 @@
     {#each store.sortedProjects as p (p.id)}
       {const sel = $derived(p.id === store.selectedProjectId)}
       {const isCurrentWs = $derived(Boolean(store.activeWorkspace && isSamePath(p.path, store.activeWorkspace.path)))}
-      {const dotCls = $derived(p.status === 'Active' ? 'status-dot--active' : p.status === 'Review' ? 'status-dot--review' : 'status-dot--paused')}
       {const open = $derived((p.tasks || []).filter((t) => !t.done).length)}
       {const pct = $derived(projectProgress(p))}
       {const branchLabel = $derived(p.branch ? `${p.branch} · ` : '')}
@@ -127,7 +126,7 @@
             {/if}
             <span style={isCards ? 'min-width:0;flex:1;' : 'min-width:0;'}>
               <span class="proj-name">
-                <span class={['status-dot', dotCls]}></span>{p.name}{#if isCurrentWs}<span class="proj-ws-tag">active</span>{/if}
+                {p.name}{#if isCurrentWs}<span class="proj-ws-tag">active</span>{/if}
               </span>
               <span class="proj-branch">{branchLabel}{open} open</span>
             </span>

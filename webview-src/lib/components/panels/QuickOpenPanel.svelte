@@ -125,7 +125,6 @@
 {#snippet projectCard(p: Project)}
   {const isCurrentWs = $derived(Boolean(store.activeWorkspace && isSamePath(p.path, store.activeWorkspace.path)))}
   {const openCount = $derived((p.tasks || []).filter((t) => !t.done).length)}
-  {const dotCls = $derived(p.status === 'Active' ? 'status-dot--active' : p.status === 'Review' ? 'status-dot--review' : 'status-dot--paused')}
   {const hasImgIcon = $derived(typeof p.iconDataUrl === 'string' && p.iconDataUrl.startsWith('data:image/'))}
   {const IconComp = $derived(p.icon ? ICON_MAP[p.icon] || null : null)}
   <div class={['qo-card', p.pinned && 'is-pinned', isCurrentWs && 'is-active-workspace']}>
@@ -149,7 +148,7 @@
         {/if}
         <span class="qo-card__meta">
           <span class="qo-card__name">
-            <span class={['status-dot', dotCls]}></span>{p.name}{#if isCurrentWs}<span class="proj-ws-tag">active</span>{/if}
+            {p.name}{#if isCurrentWs}<span class="proj-ws-tag">active</span>{/if}
           </span>
           <span class="qo-card__sub">
             {p.branch ? `${p.branch} · ` : ''}{openCount > 0 ? `${openCount} open` : shortPath(p)}

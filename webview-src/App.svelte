@@ -132,7 +132,6 @@
 
   function selectTheme(id: ThemeMode) {
     store.applyTheme(id);
-    themeMenuOpen = false;
   }
   const panelCountLabel = $derived(
     `${store.panelCount} panel${store.panelCount === 1 ? '' : 's'}`
@@ -585,7 +584,7 @@
             class={['bar-btn', 'sw-theme-trigger', themeMenuOpen && 'is-open']}
             aria-haspopup="menu"
             aria-expanded={themeMenuOpen}
-            aria-label={`Theme: ${statusTheme}`}
+            aria-label={`Appearance settings (${statusTheme})`}
             onclick={() => { themeMenuOpen = !themeMenuOpen; }}
           >
             <span class={['dot-swatch', `dot-swatch--${store.theme}`]}></span>
@@ -594,7 +593,8 @@
           </button>
 
           {#if themeMenuOpen}
-            <div class="sw-theme-popover" role="menu" aria-label="Choose theme">
+            <div class="sw-theme-popover" role="menu" aria-label="Appearance settings">
+              <div class="sw-menu-label">Theme</div>
               {#each THEME_OPTIONS as t (t.id)}
                 {const active = $derived(store.theme === t.id)}
                 <button
@@ -611,40 +611,67 @@
                   {/if}
                 </button>
               {/each}
+
+              <div class="sw-menu-sep" role="separator"></div>
+              <div class="sw-menu-label">Display</div>
+
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={store.hueBg}
+                class={['sw-theme-option', store.hueBg && 'is-on']}
+                onclick={() => store.toggleHue()}
+              >
+                <Sparkles size={13} strokeWidth={2} aria-hidden="true" />
+                <span class="sw-theme-option__label">Hue background</span>
+                {#if store.hueBg}
+                  <Check size={13} strokeWidth={2.4} aria-hidden="true" />
+                {/if}
+              </button>
+
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={store.coloredCards}
+                class={['sw-theme-option', store.coloredCards && 'is-on']}
+                onclick={() => store.toggleColoredCards()}
+              >
+                <Palette size={13} strokeWidth={2} aria-hidden="true" />
+                <span class="sw-theme-option__label">Colored cards</span>
+                {#if store.coloredCards}
+                  <Check size={13} strokeWidth={2.4} aria-hidden="true" />
+                {/if}
+              </button>
+
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={store.showIcons}
+                class={['sw-theme-option', store.showIcons && 'is-on']}
+                onclick={() => store.toggleIcons()}
+              >
+                <Image size={13} strokeWidth={2} aria-hidden="true" />
+                <span class="sw-theme-option__label">Project icons</span>
+                {#if store.showIcons}
+                  <Check size={13} strokeWidth={2.4} aria-hidden="true" />
+                {/if}
+              </button>
+
+              <div class="sw-menu-sep" role="separator"></div>
+
+              <button
+                type="button"
+                role="menuitem"
+                class="sw-theme-option"
+                onclick={() => { themeMenuOpen = false; handleResetLayout(); }}
+              >
+                <RotateCcw size={13} strokeWidth={2} aria-hidden="true" />
+                <span class="sw-theme-option__label">Reset layout</span>
+              </button>
             </div>
           {/if}
         </div>
 
-        <button
-          type="button"
-          class={['bar-btn', store.hueBg && 'is-active']}
-          aria-pressed={store.hueBg}
-          onclick={() => store.toggleHue()}
-          style="display:inline-flex;align-items:center;gap:5px;"
-        >
-          <Sparkles size={12} strokeWidth={2} aria-hidden="true" />
-          <span>Hue</span>
-        </button>
-        <button
-          type="button"
-          class={['bar-btn', store.coloredCards && 'is-active']}
-          aria-pressed={store.coloredCards}
-          onclick={() => store.toggleColoredCards()}
-          style="display:inline-flex;align-items:center;gap:5px;"
-        >
-          <Palette size={12} strokeWidth={2} aria-hidden="true" />
-          <span>Colored</span>
-        </button>
-        <button
-          type="button"
-          class={['bar-btn', store.showIcons && 'is-active']}
-          aria-pressed={store.showIcons}
-          onclick={() => store.toggleIcons()}
-          style="display:inline-flex;align-items:center;gap:5px;"
-        >
-          <Image size={12} strokeWidth={2} aria-hidden="true" />
-          <span>Icons</span>
-        </button>
         <button
           type="button"
           class="bar-btn"
@@ -654,15 +681,6 @@
         >
           <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
           <span>Sync</span>
-        </button>
-        <button
-          type="button"
-          class="bar-btn"
-          onclick={handleResetLayout}
-          style="display:inline-flex;align-items:center;gap:5px;"
-        >
-          <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
-          <span>Reset</span>
         </button>
 
         <button type="button" class="btn btn--subtle btn--sm" id="btnCommand" onclick={() => store.openPalette()}>

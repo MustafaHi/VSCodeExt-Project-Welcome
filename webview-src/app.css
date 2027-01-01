@@ -930,8 +930,28 @@ kbd {
   font-weight: 600;
 }
 
+.sw-theme-option.is-on {
+  color: var(--sw-text-primary);
+}
+
 .sw-theme-option__label {
   flex: 1;
+}
+
+.sw-menu-label {
+  padding: 5px 10px 3px;
+  font-family: var(--sw-font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sw-text-muted);
+}
+
+.sw-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--sw-border-subtle);
 }
 
 [data-theme="paper"] .sw-theme-option:hover {
@@ -1667,7 +1687,7 @@ kbd {
   height: 24px;
   border-color: rgba(255, 255, 255, 0.14);
   color: var(--sw-gray-400);
-  opacity: 0.45;
+  opacity: 0;
   transition: opacity var(--sw-duration-fast) var(--sw-ease-out),
               color var(--sw-duration-fast) var(--sw-ease-out),
               background-color var(--sw-duration-fast) var(--sw-ease-out),
@@ -1682,8 +1702,7 @@ kbd {
 }
 
 .proj-row:hover .proj-pin-btn,
-.proj-row:focus-within .proj-pin-btn,
-.proj-pin-btn.is-pinned {
+.proj-row:focus-within .proj-pin-btn {
   opacity: 1;
 }
 
@@ -2116,7 +2135,7 @@ kbd {
 }
 
 .qo-pin-btn {
-  opacity: 0.55;
+  opacity: 0;
   transition: opacity var(--sw-duration-fast) var(--sw-ease-out),
               color var(--sw-duration-fast) var(--sw-ease-out),
               background-color var(--sw-duration-fast) var(--sw-ease-out),
@@ -2125,8 +2144,7 @@ kbd {
 }
 
 .qo-card:hover .qo-pin-btn,
-.qo-card:focus-within .qo-pin-btn,
-.qo-pin-btn.is-pinned {
+.qo-card:focus-within .qo-pin-btn {
   opacity: 1;
 }
 
