@@ -1,7 +1,9 @@
 .vscode/**
 .vscode-test/**
+src/**
 webview-src/**
 node_modules/**
+tsconfig.json
 vite.config.js
 svelte.config.js
 package-lock.json

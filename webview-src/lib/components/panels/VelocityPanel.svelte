@@ -1,21 +1,32 @@
-<script>
-  import { VELOCITY } from '../../data.js';
+<script lang="ts">
+  import { VELOCITY } from '../../data';
+  import type { PanelId } from '../../types';
   import PanelTools from '../PanelTools.svelte';
 
-  let { id, idx, onmove, onremove } = $props();
+  interface Props {
+    id: PanelId;
+    idx: number;
+    onmove: (id: PanelId, dir: number) => void;
+    onremove: (id: PanelId) => void;
+  }
+
+  let { id, idx, onmove, onremove }: Props = $props();
 
   const DEFAULT_LABEL = 'W52 · 42 pts (+24%)';
   const maxPts = Math.max(...VELOCITY.map((v) => v.pts));
   let hoverLabel = $state(DEFAULT_LABEL);
 
-  function handlePointerOver(e) {
-    const col = e.target.closest?.('.vel-col[data-vel]');
-    if (col) hoverLabel = col.dataset.vel;
+  function handlePointerOver(e: PointerEvent) {
+    const target = e.target as HTMLElement | null;
+    const col = target?.closest('.vel-col[data-vel]') as HTMLElement | null;
+    if (col?.dataset.vel) hoverLabel = col.dataset.vel;
   }
 
-  function handlePointerOut(e) {
-    const col = e.target.closest?.('.vel-col[data-vel]');
-    if (col && (!e.relatedTarget || !e.relatedTarget.closest?.('.vel-col[data-vel]'))) {
+  function handlePointerOut(e: PointerEvent) {
+    const target = e.target as HTMLElement | null;
+    const related = e.relatedTarget as HTMLElement | null;
+    const col = target?.closest('.vel-col[data-vel]');
+    if (col && (!related || !related.closest('.vel-col[data-vel]'))) {
       hoverLabel = DEFAULT_LABEL;
     }
   }

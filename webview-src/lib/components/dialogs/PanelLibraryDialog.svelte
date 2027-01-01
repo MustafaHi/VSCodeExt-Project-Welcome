@@ -1,9 +1,9 @@
-<script>
+<script lang="ts">
   import { Plus, X } from '@lucide/svelte';
-  import { PANEL_CATALOG } from '../../data.js';
-  import { store } from '../../store.svelte.js';
+  import { PANEL_CATALOG } from '../../data';
+  import { store } from '../../store.svelte';
 
-  let dialogEl = $state(null);
+  let dialogEl = $state<HTMLDialogElement | null>(null);
 
   $effect(() => {
     if (!dialogEl) return;
@@ -18,8 +18,8 @@
     store.libraryOpen = false;
   }
 
-  function handleBackdropClick(e) {
-    if (e.target !== dialogEl) return;
+  function handleBackdropClick(e: MouseEvent) {
+    if (!dialogEl || e.target !== dialogEl) return;
     const r = dialogEl.getBoundingClientRect();
     const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     if (!inside) closeDialog();

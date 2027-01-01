@@ -1,5 +1,6 @@
-<script>
+<script lang="ts">
   import { onMount, tick } from 'svelte';
+  import type { Component } from 'svelte';
   import {
     ArrowUpRight,
     BarChart3,
@@ -20,8 +21,9 @@
     SlidersHorizontal,
     Sparkles,
   } from '@lucide/svelte';
-  import { DEMO_PRS, GH, PANEL_CATALOG, getPanelSpan } from './lib/data.js';
-  import { store } from './lib/store.svelte.js';
+  import { DEMO_PRS, GH, PANEL_CATALOG, getPanelSpan } from './lib/data';
+  import { store } from './lib/store.svelte';
+  import type { HostMessage, PanelDef, PanelId, ThemeMode } from './lib/types';
 
   import ProjectsPanel from './lib/components/panels/ProjectsPanel.svelte';
   import QuickOpenPanel from './lib/components/panels/QuickOpenPanel.svelte';
@@ -36,8 +38,39 @@
   import CommandPaletteDialog from './lib/components/dialogs/CommandPaletteDialog.svelte';
   import ProjectDialog from './lib/components/dialogs/ProjectDialog.svelte';
 
-  const PANEL_MAP = new Map(PANEL_CATALOG.map((p) => [p.id, p]));
-  const PANEL_COMPONENTS = {
+  interface PanelComponentProps {
+    id: PanelId;
+    idx: number;
+    onmove: (id: PanelId, dir: number) => void;
+    onremove: (id: PanelId) => void;
+  }
+
+  interface NavItem {
+    id: string;
+    label: string;
+    panel: PanelId | null;
+    Icon: Component<{ size?: number; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' | 'false' }>;
+  }
+
+  interface ActiveResizeState {
+    id: PanelId;
+    panel: HTMLElement;
+    handle: HTMLElement;
+    startX: number;
+    startY: number;
+    startWidth: number;
+    startHeight: number;
+    colWidth: number;
+    gap: number;
+    initialSpan: number;
+    span: number;
+    height: number | null;
+    movedHeight: boolean;
+    pointerId: number;
+  }
+
+  const PANEL_MAP = new Map<PanelId, PanelDef>(PANEL_CATALOG.map((p) => [p.id, p]));
+  const PANEL_COMPONENTS: Record<PanelId, Component<PanelComponentProps>> = {
     quickOpen: QuickOpenPanel,
     projects: ProjectsPanel,
     github: GithubPanel,
@@ -48,12 +81,12 @@
     notes: NotesPanel,
   };
 
-  const THEME_OPTIONS = [
+  const THEME_OPTIONS: readonly { id: ThemeMode; label: string }[] = [
     { id: 'split', label: 'Split' },
     { id: 'obsidian', label: 'Obsidian' },
   ];
 
-  const NAV_ITEMS = [
+  const NAV_ITEMS: readonly NavItem[] = [
     { id: 'overview', label: 'Overview', panel: null, Icon: LayoutGrid },
     { id: 'projects', label: 'Projects', panel: 'quickOpen', Icon: Folder },
     { id: 'tasks', label: 'Tasks', panel: 'projects', Icon: CheckSquare },
@@ -69,18 +102,18 @@
     { action: 'openSettings', label: 'Settings', Icon: Settings },
   ];
 
-  let gridEl = $state(null);
+  let gridEl = $state<HTMLElement | null>(null);
   let initialEnter = $state(true);
-  let draggedId = $state(null);
-  let dragOverId = $state(null);
-  let resizingId = $state(null);
+  let draggedId = $state<PanelId | null>(null);
+  let dragOverId = $state<PanelId | null>(null);
+  let resizingId = $state<PanelId | null>(null);
   let resizeBadgeText = $state('');
 
   // Non-reactive transient drag/resize state
-  let pointerTarget = null;
-  let activeResize = null;
-  let resizeRafId = null;
-  let lastResizePoint = null;
+  let pointerTarget: EventTarget | null = null;
+  let activeResize: ActiveResizeState | null = null;
+  let resizeRafId: number | null = null;
+  let lastResizePoint: { x: number; y: number } | null = null;
 
   const statusTheme = $derived(
     store.theme === 'obsidian' ? 'Obsidian Mono' : 'Split Editorial'
@@ -99,9 +132,9 @@
     );
   }
 
-  async function handleRailClick(item) {
+  async function handleRailClick(item: NavItem) {
     store.setActiveNav(item.id);
-    const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+    const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
 
     if (!item.panel) {
       window.scrollTo({ top: 0, behavior });
@@ -113,34 +146,36 @@
       await tick();
     }
 
-    const target = gridEl?.querySelector(`.panel[data-panel-id="${item.panel}"]`);
+    const target = gridEl?.querySelector<HTMLElement>(`.panel[data-panel-id="${item.panel}"]`);
     if (target) {
       target.scrollIntoView({ behavior, block: 'center' });
       if (item.panel === 'notes') {
-        target.querySelector('textarea')?.focus({ preventScroll: true });
+        target.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
       } else if (item.id === 'tasks') {
-        target.querySelector('.composer input')?.focus({ preventScroll: true });
+        target.querySelector<HTMLInputElement>('.composer input')?.focus({ preventScroll: true });
       }
     }
   }
 
-  function focusPanel(panelId) {
+  function focusPanel(panelId: PanelId) {
     const item = NAV_ITEMS.find((n) => n.panel === panelId);
     if (item) {
       handleRailClick(item);
       return;
     }
-    const target = gridEl?.querySelector(`.panel[data-panel-id="${panelId}"]`);
+    const target = gridEl?.querySelector<HTMLElement>(`.panel[data-panel-id="${panelId}"]`);
     if (target) {
       target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
     }
   }
 
-  async function mutateWithFlip(mutate) {
-    const prevRects = new Map();
+  async function mutateWithFlip(mutate: () => void) {
+    const prevRects = new Map<string, DOMRect>();
     if (gridEl && !prefersReducedMotion()) {
-      gridEl.querySelectorAll('.panel[data-panel-id]').forEach((el) => {
-        prevRects.set(el.dataset.panelId, el.getBoundingClientRect());
+      gridEl.querySelectorAll<HTMLElement>('.panel[data-panel-id]').forEach((el) => {
+        if (el.dataset.panelId) {
+          prevRects.set(el.dataset.panelId, el.getBoundingClientRect());
+        }
       });
     }
 
@@ -148,8 +183,9 @@
     await tick();
 
     if (gridEl && prevRects.size && !prefersReducedMotion()) {
-      gridEl.querySelectorAll('.panel[data-panel-id]').forEach((el) => {
-        const prev = prevRects.get(el.dataset.panelId);
+      gridEl.querySelectorAll<HTMLElement>('.panel[data-panel-id]').forEach((el) => {
+        const panelId = el.dataset.panelId;
+        const prev = panelId ? prevRects.get(panelId) : undefined;
         if (!prev) return;
         const next = el.getBoundingClientRect();
         const dx = prev.left - next.left;
@@ -166,11 +202,11 @@
     }
   }
 
-  function handleMovePanel(id, dir) {
+  function handleMovePanel(id: PanelId, dir: number) {
     mutateWithFlip(() => store.movePanel(id, dir));
   }
 
-  function handleRemovePanel(id) {
+  function handleRemovePanel(id: PanelId) {
     mutateWithFlip(() => store.removePanel(id));
   }
 
@@ -179,18 +215,18 @@
   }
 
   // Drag-and-drop card reordering
-  function handleGridPointerDown(e) {
+  function handleGridPointerDown(e: PointerEvent) {
     pointerTarget = e.target;
   }
 
-  function handleDragStart(e, id) {
+  function handleDragStart(e: DragEvent, id: PanelId) {
     if (!store.customizing || activeResize) {
       e.preventDefault();
       return;
     }
 
-    const origin = pointerTarget || e.target;
-    const isInteractive = origin.closest?.(
+    const origin = (pointerTarget || e.target) as HTMLElement | null;
+    const isInteractive = origin?.closest(
       'input, textarea, select, button:not([data-drag-handle]), a, [data-resize], .gh-cell, .vel-col'
     );
     if (isInteractive) {
@@ -205,22 +241,22 @@
     }
   }
 
-  function handleDragOver(e, id) {
+  function handleDragOver(e: DragEvent, id: PanelId) {
     if (!draggedId) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
     dragOverId = id !== draggedId ? id : null;
   }
 
-  function handleDragLeave(e, id) {
+  function handleDragLeave(e: DragEvent, id: PanelId) {
     if (dragOverId !== id) return;
-    const panelEl = e.currentTarget;
-    if (!panelEl.contains(e.relatedTarget)) {
+    const panelEl = e.currentTarget as HTMLElement;
+    if (!panelEl.contains(e.relatedTarget as Node | null)) {
       dragOverId = null;
     }
   }
 
-  function handleDrop(e, targetId) {
+  function handleDrop(e: DragEvent, targetId: PanelId) {
     if (!draggedId) return;
     e.preventDefault();
     const fromId = draggedId;
@@ -238,10 +274,10 @@
   }
 
   // rAF-throttled corner resize
-  function startResize(e, def) {
+  function startResize(e: PointerEvent, def: PanelDef) {
     if (!store.customizing || !gridEl) return;
-    const handle = e.currentTarget;
-    const panel = handle.closest('.panel[data-panel-id]');
+    const handle = e.currentTarget as HTMLElement;
+    const panel = handle.closest<HTMLElement>('.panel[data-panel-id]');
     if (!panel) return;
 
     e.preventDefault();
@@ -318,7 +354,7 @@
     }
   }
 
-  function handleWindowPointerMove(e) {
+  function handleWindowPointerMove(e: PointerEvent) {
     if (!activeResize) return;
     lastResizePoint = { x: e.clientX, y: e.clientY };
     if (resizeRafId === null) {
@@ -343,7 +379,9 @@
     if (movedHeight) {
       const prevHeight = store.panelSizes?.[id]?.height;
       panel.style.minHeight =
-        Number.isFinite(prevHeight) && prevHeight >= 160 ? `${Math.round(prevHeight)}px` : '';
+        typeof prevHeight === 'number' && Number.isFinite(prevHeight) && prevHeight >= 160
+          ? `${Math.round(prevHeight)}px`
+          : '';
     }
     try {
       handle.releasePointerCapture(pointerId);
@@ -365,14 +403,14 @@
     );
   }
 
-  function handleResizeDblClick(id) {
+  function handleResizeDblClick(id: PanelId) {
     if (!store.customizing) return;
     if (store.panelSizes?.[id]) {
       mutateWithFlip(() => store.resetPanelSize(id));
     }
   }
 
-  async function handleResizeKeydown(e, def) {
+  async function handleResizeKeydown(e: KeyboardEvent, def: PanelDef) {
     if (!store.customizing) return;
     const id = def.id;
     const currentSpan = getPanelSpan(store.panelSizes, def);
@@ -382,19 +420,19 @@
       const nextSpan = Math.max(3, Math.min(12, currentSpan + (e.key === 'ArrowRight' ? 1 : -1)));
       if (nextSpan !== currentSpan) {
         await mutateWithFlip(() => store.setPanelSize(id, { span: nextSpan }, false));
-        gridEl?.querySelector(`[data-resize="${id}"]`)?.focus();
+        gridEl?.querySelector<HTMLElement>(`[data-resize="${id}"]`)?.focus();
       }
     } else if (e.key === 'Enter' || e.key === 'Home') {
       e.preventDefault();
       if (store.panelSizes?.[id]) {
         await mutateWithFlip(() => store.resetPanelSize(id));
-        gridEl?.querySelector(`[data-resize="${id}"]`)?.focus();
+        gridEl?.querySelector<HTMLElement>(`[data-resize="${id}"]`)?.focus();
       }
     }
   }
 
   // Global keyboard, lifecycle, and host message listeners
-  function handleDocumentKeydown(e) {
+  function handleDocumentKeydown(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       store.openPalette();
@@ -413,7 +451,7 @@
     }
   }
 
-  function handleWindowMessage(e) {
+  function handleWindowMessage(e: MessageEvent<HostMessage>) {
     store.handleHostMessage(e.data);
   }
 
@@ -658,7 +696,7 @@
             class="sw-kpi-arrow"
             aria-label="Jump to tasks"
             style="border:0;"
-            onclick={() => focusPanel('tasks')}
+            onclick={() => focusPanel('projects')}
           >
             <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
           </button>
@@ -706,7 +744,7 @@
           {#if def && PanelComponent}
             {const currentSpan = $derived(getPanelSpan(store.panelSizes, def))}
             {const custom = $derived(store.panelSizes?.[def.id])}
-            {const heightDecl = $derived(custom && Number.isFinite(custom.height) && custom.height >= 160 ? `min-height:${Math.round(custom.height)}px;` : '')}
+            {const heightDecl = $derived(typeof custom?.height === 'number' && Number.isFinite(custom.height) && custom.height >= 160 ? `min-height:${Math.round(custom.height)}px;` : '')}
             <article
               class={[
                 'panel',

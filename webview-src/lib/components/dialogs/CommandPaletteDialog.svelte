@@ -1,13 +1,20 @@
-<script>
+<script lang="ts">
   import { Search, X } from '@lucide/svelte';
-  import { store } from '../../store.svelte.js';
+  import { store } from '../../store.svelte';
 
-  let dialogEl = $state(null);
-  let inputEl = $state(null);
-  let listEl = $state(null);
+  interface PaletteCommand {
+    id: string;
+    label: string;
+    group: string;
+    run: () => void;
+  }
+
+  let dialogEl = $state<HTMLDialogElement | null>(null);
+  let inputEl = $state<HTMLInputElement | null>(null);
+  let listEl = $state<HTMLDivElement | null>(null);
   let query = $state('');
 
-  const commands = $derived([
+  const commands = $derived<PaletteCommand[]>([
     { id: 'layout:add-panel', label: 'Add panel…', group: 'layout', run: () => store.openLibrary() },
     {
       id: 'layout:customize',
@@ -80,32 +87,32 @@
     inputEl?.focus();
   }
 
-  function runCommand(cmd) {
+  function runCommand(cmd: PaletteCommand | undefined) {
     closeDialog();
     cmd?.run();
   }
 
-  function handleBackdropClick(e) {
-    if (e.target !== dialogEl) return;
+  function handleBackdropClick(e: MouseEvent) {
+    if (!dialogEl || e.target !== dialogEl) return;
     const r = dialogEl.getBoundingClientRect();
     const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     if (!inside) closeDialog();
   }
 
-  function handleInputKeydown(e) {
+  function handleInputKeydown(e: KeyboardEvent) {
     if (e.key === 'Enter' && filteredCommands[0]) {
       e.preventDefault();
       runCommand(filteredCommands[0]);
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      listEl?.querySelector('.palette-item')?.focus();
+      listEl?.querySelector<HTMLButtonElement>('.palette-item')?.focus();
     }
   }
 
-  function handleListKeydown(e) {
+  function handleListKeydown(e: KeyboardEvent) {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    const items = [...(listEl?.querySelectorAll('.palette-item') || [])];
-    const idx = items.indexOf(document.activeElement);
+    const items = [...(listEl?.querySelectorAll<HTMLButtonElement>('.palette-item') || [])];
+    const idx = items.indexOf(document.activeElement as HTMLButtonElement);
     if (idx < 0) return;
     e.preventDefault();
     if (e.key === 'ArrowUp' && idx === 0) {

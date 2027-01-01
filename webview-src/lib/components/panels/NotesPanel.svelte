@@ -1,8 +1,16 @@
-<script>
-  import { store } from '../../store.svelte.js';
+<script lang="ts">
+  import { store } from '../../store.svelte';
+  import type { PanelId } from '../../types';
   import PanelTools from '../PanelTools.svelte';
 
-  let { id, idx, onmove, onremove } = $props();
+  interface Props {
+    id: PanelId;
+    idx: number;
+    onmove: (id: PanelId, dir: number) => void;
+    onremove: (id: PanelId) => void;
+  }
+
+  let { id, idx, onmove, onremove }: Props = $props();
 
   const charCount = $derived(store.notes.length);
   const lineCount = $derived(store.notes ? store.notes.split('\n').length : 1);

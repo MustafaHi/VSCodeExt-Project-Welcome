@@ -1,18 +1,46 @@
-const vscode = require("vscode");
-const path = require("path");
-const fs = require("fs");
-const os = require("os");
-const crypto = require("crypto");
+import * as vscode from "vscode";
+import * as path from "path";
+import * as fs from "fs";
+import * as os from "os";
+import * as crypto from "crypto";
 
 const STATE_KEY = "meridian.welcome.state.v1";
 
-/** @type {vscode.WebviewPanel | undefined} */
-let activePanel;
-let webviewReady = false;
-/** @type {string | null} */
-let pendingAction = null;
+type ThemeMode = "split" | "obsidian";
+type ProjectsView = "list" | "cards";
 
-const ALLOWED_SETTINGS = {
+interface MeridianConfig {
+  showOnStartup: boolean;
+  theme: ThemeMode;
+  hueBackground: boolean;
+  coloredCards: boolean;
+  showProjectIcons: boolean;
+  projectsView: ProjectsView;
+  githubUsername: string;
+}
+
+interface ActiveWorkspace {
+  name: string;
+  path: string;
+  branch: string;
+  iconDataUrl: string | null;
+}
+
+interface WebviewMessage {
+  type?: string;
+  state?: unknown;
+  key?: string;
+  value?: unknown;
+  path?: string;
+  newWindow?: boolean;
+  message?: unknown;
+}
+
+let activePanel: vscode.WebviewPanel | undefined;
+let webviewReady = false;
+let pendingAction: string | null = null;
+
+const ALLOWED_SETTINGS: Record<string, (v: unknown) => boolean> = {
   showOnStartup: (v) => typeof v === "boolean",
   theme: (v) => v === "split" || v === "obsidian",
   hueBackground: (v) => typeof v === "boolean",
@@ -21,24 +49,20 @@ const ALLOWED_SETTINGS = {
   projectsView: (v) => v === "list" || v === "cards",
 };
 
-function getMeridianConfig() {
+function getMeridianConfig(): MeridianConfig {
   const config = vscode.workspace.getConfiguration("meridian");
   return {
-    showOnStartup: config.get("showOnStartup", true),
-    theme: config.get("theme", "split"),
-    hueBackground: config.get("hueBackground", true),
-    coloredCards: config.get("coloredCards", false),
-    showProjectIcons: config.get("showProjectIcons", true),
-    projectsView: config.get("projectsView", "cards"),
-    githubUsername: config.get("githubUsername", "alex-dev"),
+    showOnStartup: config.get<boolean>("showOnStartup", true),
+    theme: config.get<ThemeMode>("theme", "split"),
+    hueBackground: config.get<boolean>("hueBackground", true),
+    coloredCards: config.get<boolean>("coloredCards", false),
+    showProjectIcons: config.get<boolean>("showProjectIcons", true),
+    projectsView: config.get<ProjectsView>("projectsView", "cards"),
+    githubUsername: config.get<string>("githubUsername", "alex-dev"),
   };
 }
 
-/**
- * @param {vscode.ExtensionContext} context
- * @param {string} action
- */
-function openPanelWithAction(context, action) {
+function openPanelWithAction(context: vscode.ExtensionContext, action: string): void {
   if (activePanel && webviewReady) {
     activePanel.reveal(vscode.ViewColumn.One);
     activePanel.webview.postMessage({ type: action });
@@ -48,10 +72,7 @@ function openPanelWithAction(context, action) {
   showWelcomePanel(context);
 }
 
-/**
- * @param {vscode.ExtensionContext} context
- */
-function activate(context) {
+export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand("meridian.openWelcome", () => {
       showWelcomePanel(context);
@@ -67,9 +88,9 @@ function activate(context) {
       if (activePanel && webviewReady) {
         activePanel.webview.postMessage({ type: "resetLayout" });
       } else {
-        const saved = context.globalState.get(STATE_KEY);
+        const saved = context.globalState.get<Record<string, unknown>>(STATE_KEY);
         if (saved && typeof saved === "object") {
-          const { panels, panelSizes, customizing, ...rest } = saved;
+          const { panels: _p, panelSizes: _ps, customizing: _c, ...rest } = saved;
           await context.globalState.update(STATE_KEY, rest);
         }
         vscode.window.showInformationMessage("Meridian welcome layout reset.");
@@ -86,8 +107,8 @@ function activate(context) {
   );
 
   const config = vscode.workspace.getConfiguration("meridian");
-  const showOnStartup = config.get("showOnStartup", true);
-  const onlyWhenEmpty = config.get("onlyWhenEmpty", false);
+  const showOnStartup = config.get<boolean>("showOnStartup", true);
+  const onlyWhenEmpty = config.get<boolean>("onlyWhenEmpty", false);
   const hasWorkspace = (vscode.workspace.workspaceFolders || []).length > 0;
 
   if (showOnStartup && (!onlyWhenEmpty || !hasWorkspace)) {
@@ -99,10 +120,7 @@ function activate(context) {
   }
 }
 
-/**
- * @param {vscode.ExtensionContext} context
- */
-function showWelcomePanel(context) {
+function showWelcomePanel(context: vscode.ExtensionContext): void {
   if (activePanel) {
     activePanel.reveal(vscode.ViewColumn.One);
     if (webviewReady) {
@@ -115,9 +133,7 @@ function showWelcomePanel(context) {
   }
 
   webviewReady = false;
-  const distRoot = vscode.Uri.file(
-    path.join(context.extensionPath, "media", "dist")
-  );
+  const distRoot = vscode.Uri.file(path.join(context.extensionPath, "media", "dist"));
 
   activePanel = vscode.window.createWebviewPanel(
     "meridianWelcome",
@@ -132,11 +148,12 @@ function showWelcomePanel(context) {
   activePanel.webview.html = getWebviewHtml(context, activePanel.webview);
 
   activePanel.webview.onDidReceiveMessage(
-    async (msg) => {
+    async (msg: WebviewMessage) => {
       try {
         await handleMessage(context, msg);
-      } catch (err) {
-        vscode.window.showErrorMessage(`Meridian error: ${err?.message || err}`);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        vscode.window.showErrorMessage(`Meridian error: ${message}`);
       }
     },
     undefined,
@@ -150,18 +167,19 @@ function showWelcomePanel(context) {
   });
 }
 
-/**
- * @param {vscode.ExtensionContext} context
- * @param {any} msg
- */
-async function handleMessage(context, msg) {
+async function handleMessage(
+  context: vscode.ExtensionContext,
+  msg: WebviewMessage
+): Promise<void> {
   if (!msg || !msg.type) return;
   const config = vscode.workspace.getConfiguration("meridian");
 
   switch (msg.type) {
     case "ready": {
       webviewReady = true;
-      await sendInitState(context, activePanel.webview);
+      if (activePanel) {
+        await sendInitState(context, activePanel.webview);
+      }
       if (pendingAction) {
         const action = pendingAction;
         pendingAction = null;
@@ -183,9 +201,10 @@ async function handleMessage(context, msg) {
       break;
     }
     case "updateSetting": {
-      const validate = ALLOWED_SETTINGS[msg.key];
-      if (validate && validate(msg.value)) {
-        await config.update(msg.key, msg.value, vscode.ConfigurationTarget.Global);
+      const key = msg.key;
+      const validate = key ? ALLOWED_SETTINGS[key] : undefined;
+      if (key && validate && validate(msg.value)) {
+        await config.update(key, msg.value, vscode.ConfigurationTarget.Global);
       }
       break;
     }
@@ -249,14 +268,13 @@ async function handleMessage(context, msg) {
   }
 }
 
-/**
- * @param {vscode.ExtensionContext} context
- * @param {vscode.Webview} webview
- */
-async function sendInitState(context, webview) {
-  const savedState = context.globalState.get(STATE_KEY) || null;
+async function sendInitState(
+  context: vscode.ExtensionContext,
+  webview: vscode.Webview
+): Promise<void> {
+  const savedState = context.globalState.get<Record<string, unknown>>(STATE_KEY) || null;
   const activeFolder = vscode.workspace.workspaceFolders?.[0];
-  let activeWorkspace = null;
+  let activeWorkspace: ActiveWorkspace | null = null;
   if (activeFolder) {
     const folderPath = activeFolder.uri.fsPath;
     const [branch, iconDataUrl] = await Promise.all([
@@ -279,7 +297,7 @@ async function sendInitState(context, webview) {
   });
 }
 
-function resolveUserPath(p) {
+function resolveUserPath(p: unknown): string {
   if (!p || typeof p !== "string") return "";
   if (p.startsWith("~/") || p.startsWith("~\\")) {
     return path.join(os.homedir(), p.slice(2));
@@ -287,7 +305,7 @@ function resolveUserPath(p) {
   return p;
 }
 
-async function detectGitBranch(folderPath) {
+async function detectGitBranch(folderPath: string): Promise<string> {
   try {
     const dotGit = path.join(folderPath, ".git");
     const stat = await fs.promises.stat(dotGit);
@@ -307,7 +325,7 @@ async function detectGitBranch(folderPath) {
   }
 }
 
-async function detectProjectIconDataUrl(folderPath) {
+async function detectProjectIconDataUrl(folderPath: string): Promise<string | null> {
   const candidates = [
     "icon.png",
     "logo.png",
@@ -323,7 +341,7 @@ async function detectProjectIconDataUrl(folderPath) {
     const full = path.join(folderPath, rel);
     try {
       const stat = await fs.promises.stat(full);
-      if (!stat.isFile() || stat.size > 32 * 1024) continue; // cap at 32KB (renders at 16x16px)
+      if (!stat.isFile() || stat.size > 32 * 1024) continue;
       const ext = path.extname(full).toLowerCase();
       const mime = ext === ".svg" ? "image/svg+xml" : "image/png";
       const data = (await fs.promises.readFile(full)).toString("base64");
@@ -335,11 +353,7 @@ async function detectProjectIconDataUrl(folderPath) {
   return null;
 }
 
-/**
- * @param {vscode.ExtensionContext} context
- * @param {vscode.Webview} webview
- */
-function getBuildMissingHtml(csp, detail) {
+function getBuildMissingHtml(csp: string, detail: string): string {
   return `<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -355,11 +369,7 @@ function getBuildMissingHtml(csp, detail) {
 </html>`;
 }
 
-/**
- * @param {vscode.ExtensionContext} context
- * @param {vscode.Webview} webview
- */
-function getWebviewHtml(context, webview) {
+function getWebviewHtml(context: vscode.ExtensionContext, webview: vscode.Webview): string {
   const distDir = path.join(context.extensionPath, "media", "dist");
   const htmlPath = path.join(distDir, "index.html");
   const stylesPath = path.join(distDir, "styles.css");
@@ -373,11 +383,13 @@ function getWebviewHtml(context, webview) {
     `script-src 'nonce-${nonce}'`,
   ].join("; ");
 
-  const missingFiles = [
-    ["index.html", htmlPath],
-    ["styles.css", stylesPath],
-    ["app.js", scriptPath],
-  ]
+  const missingFiles = (
+    [
+      ["index.html", htmlPath],
+      ["styles.css", stylesPath],
+      ["app.js", scriptPath],
+    ] as const
+  )
     .filter(([, filePath]) => !fs.existsSync(filePath))
     .map(([name]) => `media/dist/${name}`);
 
@@ -386,10 +398,7 @@ function getWebviewHtml(context, webview) {
     vscode.window.showErrorMessage(
       `Meridian webview build missing (${list}). Run \`npm run build\` first.`
     );
-    return getBuildMissingHtml(
-      csp,
-      `Could not find <code>${list}</code>.`
-    );
+    return getBuildMissingHtml(csp, `Could not find <code>${list}</code>.`);
   }
 
   let html = fs.readFileSync(htmlPath, "utf8");
@@ -422,10 +431,8 @@ function getWebviewHtml(context, webview) {
   return html;
 }
 
-function deactivate() {
+export function deactivate(): void {
   activePanel = undefined;
   webviewReady = false;
   pendingAction = null;
 }
-
-module.exports = { activate, deactivate };

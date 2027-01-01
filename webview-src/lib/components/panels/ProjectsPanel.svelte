@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   import {
     BookOpen,
     Check,
@@ -12,13 +12,22 @@
     X,
     Zap,
   } from '@lucide/svelte';
-  import { isSamePath, projectProgress } from '../../data.js';
-  import { store } from '../../store.svelte.js';
+  import type { Component } from 'svelte';
+  import { isSamePath, projectProgress } from '../../data';
+  import { store } from '../../store.svelte';
+  import type { PanelId, ProjectIcon } from '../../types';
   import PanelTools from '../PanelTools.svelte';
 
-  let { id, idx, onmove, onremove } = $props();
+  interface Props {
+    id: PanelId;
+    idx: number;
+    onmove: (id: PanelId, dir: number) => void;
+    onremove: (id: PanelId) => void;
+  }
 
-  const ICON_MAP = {
+  let { id, idx, onmove, onremove }: Props = $props();
+
+  const ICON_MAP: Record<ProjectIcon, Component<{ size?: number; strokeWidth?: number }>> = {
     layers: Layers,
     zap: Zap,
     grid: LayoutGrid,
@@ -26,7 +35,7 @@
   };
 
   let newTaskTitle = $state('');
-  let inputEl = $state(null);
+  let inputEl = $state<HTMLInputElement | null>(null);
 
   const isCards = $derived(store.projectsView === 'cards');
   const repoLabel = $derived(store.projects.length === 1 ? 'repository' : 'repositories');
@@ -35,7 +44,7 @@
   const doneCount = $derived(project ? project.tasks.filter((t) => t.done).length : 0);
   const canSubmit = $derived(Boolean(newTaskTitle.trim() && project));
 
-  function handleTaskSubmit(e) {
+  function handleTaskSubmit(e: SubmitEvent) {
     e.preventDefault();
     const val = newTaskTitle.trim();
     if (!val || !project) return;
@@ -55,7 +64,7 @@
       <button
         type="button"
         class="btn btn--subtle btn--sm"
-        title={`Pin ${store.activeWorkspace.name}`}
+        title={`Pin ${store.activeWorkspace?.name ?? 'workspace'}`}
         onclick={() => store.pinActiveWorkspace()}
       >Pin workspace</button>
     {/if}

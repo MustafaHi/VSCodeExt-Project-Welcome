@@ -1,26 +1,42 @@
-import { DEFAULT_STATE, PANEL_IDS, STORAGE_KEY, THEMES, isSamePath } from "./data.js";
+import { DEFAULT_STATE, PANEL_IDS, STORAGE_KEY, THEMES, isSamePath } from "./data";
+import type {
+  ActiveWorkspace,
+  HostMessage,
+  MeridianConfig,
+  PanelId,
+  PanelSize,
+  PersistedState,
+  PickedProjectPayload,
+  Project,
+  ProjectsView,
+  ThemeMode,
+} from "./types";
 
 export const vscode =
   typeof window !== "undefined" && typeof window.acquireVsCodeApi === "function"
     ? window.acquireVsCodeApi()
     : null;
 
-const LEGACY_THEME_MAP = {
+const LEGACY_THEME_MAP: Record<string, ThemeMode> = {
   skillway: "obsidian",
   graphite: "obsidian",
   nord: "obsidian",
   daylight: "split",
 };
 
-function normalizeTheme(theme) {
-  if (THEMES.includes(theme)) return theme;
-  if (theme && LEGACY_THEME_MAP[theme]) return LEGACY_THEME_MAP[theme];
+function normalizeTheme(theme: unknown): ThemeMode {
+  if (typeof theme === "string" && (THEMES as readonly string[]).includes(theme)) {
+    return theme as ThemeMode;
+  }
+  if (typeof theme === "string" && LEGACY_THEME_MAP[theme]) {
+    return LEGACY_THEME_MAP[theme];
+  }
   return DEFAULT_STATE.theme;
 }
 
-function mergeState(parsed) {
+function mergeState(parsed: Partial<PersistedState> | null | undefined): PersistedState {
   const panels = Array.isArray(parsed?.panels)
-    ? [...new Set(parsed.panels)].filter((id) => PANEL_IDS.has(id))
+    ? ([...new Set(parsed.panels)].filter((id) => PANEL_IDS.has(id)) as PanelId[])
     : [...DEFAULT_STATE.panels];
 
   return {
@@ -37,12 +53,12 @@ function mergeState(parsed) {
   };
 }
 
-function loadLocalState() {
+function loadLocalState(): PersistedState {
   if (vscode) return structuredClone(DEFAULT_STATE);
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_STATE);
-    return mergeState(JSON.parse(raw));
+    return mergeState(JSON.parse(raw) as Partial<PersistedState>);
   } catch {
     return structuredClone(DEFAULT_STATE);
   }
@@ -50,39 +66,39 @@ function loadLocalState() {
 
 export class WelcomeStore {
   // Persisted state fields
-  theme = $state(DEFAULT_STATE.theme);
-  hueBg = $state(DEFAULT_STATE.hueBg);
-  coloredCards = $state(DEFAULT_STATE.coloredCards);
-  showIcons = $state(DEFAULT_STATE.showIcons);
-  projectsView = $state(DEFAULT_STATE.projectsView);
-  githubUsername = $state(DEFAULT_STATE.githubUsername);
-  showOnStartup = $state(DEFAULT_STATE.showOnStartup);
-  customizing = $state(DEFAULT_STATE.customizing);
-  selectedProjectId = $state(DEFAULT_STATE.selectedProjectId);
-  panels = $state([...DEFAULT_STATE.panels]);
-  panelSizes = $state({});
-  notes = $state(DEFAULT_STATE.notes);
-  projects = $state(structuredClone(DEFAULT_STATE.projects));
+  theme = $state<ThemeMode>(DEFAULT_STATE.theme);
+  hueBg = $state<boolean>(DEFAULT_STATE.hueBg);
+  coloredCards = $state<boolean>(DEFAULT_STATE.coloredCards);
+  showIcons = $state<boolean>(DEFAULT_STATE.showIcons);
+  projectsView = $state<ProjectsView>(DEFAULT_STATE.projectsView);
+  githubUsername = $state<string>(DEFAULT_STATE.githubUsername);
+  showOnStartup = $state<boolean>(DEFAULT_STATE.showOnStartup);
+  customizing = $state<boolean>(DEFAULT_STATE.customizing);
+  selectedProjectId = $state<string | null>(DEFAULT_STATE.selectedProjectId);
+  panels = $state<PanelId[]>([...DEFAULT_STATE.panels]);
+  panelSizes = $state<Record<string, PanelSize>>({});
+  notes = $state<string>(DEFAULT_STATE.notes);
+  projects = $state<Project[]>(structuredClone(DEFAULT_STATE.projects));
 
   // UI-only state fields
-  activeNav = $state("overview");
-  activeWorkspace = $state(null);
-  toastMessage = $state("");
-  toastVisible = $state(false);
-  hasReceivedInit = $state(false);
-  pendingPickedIcon = $state(null);
-  pendingPickedProject = $state(null);
-  editingProjectId = $state(null);
+  activeNav = $state<string>("overview");
+  activeWorkspace = $state<ActiveWorkspace | null>(null);
+  toastMessage = $state<string>("");
+  toastVisible = $state<boolean>(false);
+  hasReceivedInit = $state<boolean>(false);
+  pendingPickedIcon = $state<string | null>(null);
+  pendingPickedProject = $state<PickedProjectPayload | null>(null);
+  editingProjectId = $state<string | null>(null);
 
   // Dialog control state
-  libraryOpen = $state(false);
-  paletteOpen = $state(false);
-  projectDialogOpen = $state(false);
+  libraryOpen = $state<boolean>(false);
+  paletteOpen = $state<boolean>(false);
+  projectDialogOpen = $state<boolean>(false);
 
   // Timers (non-reactive)
-  #saveStateTimer = null;
-  #notesSaveTimer = null;
-  #toastTimer = null;
+  #saveStateTimer: ReturnType<typeof setTimeout> | null = null;
+  #notesSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  #toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Derived getters
   selectedProject = $derived(
@@ -112,11 +128,11 @@ export class WelcomeStore {
   isCurrentWorkspacePinned = $derived(
     Boolean(
       this.activeWorkspace &&
-        this.projects.some((p) => isSamePath(p.path, this.activeWorkspace.path))
+        this.projects.some((p) => isSamePath(p.path, this.activeWorkspace?.path))
     )
   );
 
-  #snapshot() {
+  #snapshot(): PersistedState {
     return $state.snapshot({
       theme: this.theme,
       hueBg: this.hueBg,
@@ -134,7 +150,7 @@ export class WelcomeStore {
     });
   }
 
-  #hydrate(next) {
+  #hydrate(next: PersistedState): void {
     this.theme = next.theme;
     this.hueBg = Boolean(next.hueBg);
     this.coloredCards = Boolean(next.coloredCards);
@@ -150,11 +166,11 @@ export class WelcomeStore {
     this.projects = next.projects;
   }
 
-  hasPendingSave() {
+  hasPendingSave(): boolean {
     return Boolean(this.#saveStateTimer || this.#notesSaveTimer);
   }
 
-  flushSaveState() {
+  flushSaveState(): void {
     if (this.#saveStateTimer) {
       clearTimeout(this.#saveStateTimer);
       this.#saveStateTimer = null;
@@ -175,36 +191,36 @@ export class WelcomeStore {
     vscode.postMessage({ type: "saveState", state: plain });
   }
 
-  saveState(immediate = false) {
+  saveState(immediate = false): void {
     if (immediate) {
       this.flushSaveState();
       return;
     }
-    clearTimeout(this.#saveStateTimer);
+    if (this.#saveStateTimer) clearTimeout(this.#saveStateTimer);
     this.#saveStateTimer = setTimeout(() => {
       this.#saveStateTimer = null;
       this.flushSaveState();
     }, 120);
   }
 
-  updateSetting(key, value) {
+  updateSetting(key: string, value: unknown): void {
     vscode?.postMessage({ type: "updateSetting", key, value });
   }
 
-  showToast(msg) {
+  showToast(msg: string): void {
     this.toastMessage = msg;
     this.toastVisible = true;
-    clearTimeout(this.#toastTimer);
+    if (this.#toastTimer) clearTimeout(this.#toastTimer);
     this.#toastTimer = setTimeout(() => {
       this.toastVisible = false;
     }, 2000);
   }
 
-  setActiveNav(nav) {
+  setActiveNav(nav: string): void {
     this.activeNav = String(nav || "overview");
   }
 
-  applyTheme(theme, persist = true) {
+  applyTheme(theme: ThemeMode, persist = true): void {
     const nextTheme = normalizeTheme(theme);
     this.theme = nextTheme;
     if (typeof document !== "undefined") {
@@ -216,41 +232,41 @@ export class WelcomeStore {
     }
   }
 
-  applyVisualFlags() {
+  applyVisualFlags(): void {
     if (typeof document !== "undefined") {
       document.documentElement.setAttribute("data-hue", this.hueBg ? "on" : "off");
       document.documentElement.setAttribute("data-cards", this.coloredCards ? "colored" : "neutral");
     }
   }
 
-  toggleHue() {
+  toggleHue(): void {
     this.hueBg = !this.hueBg;
     this.applyVisualFlags();
     this.saveState();
     this.updateSetting("hueBackground", this.hueBg);
   }
 
-  toggleColoredCards() {
+  toggleColoredCards(): void {
     this.coloredCards = !this.coloredCards;
     this.applyVisualFlags();
     this.saveState();
     this.updateSetting("coloredCards", this.coloredCards);
   }
 
-  toggleIcons() {
+  toggleIcons(): void {
     this.showIcons = !this.showIcons;
     this.applyVisualFlags();
     this.saveState();
     this.updateSetting("showProjectIcons", this.showIcons);
   }
 
-  setProjectsView(view) {
+  setProjectsView(view: ProjectsView): void {
     this.projectsView = view === "list" ? "list" : "cards";
     this.saveState();
     this.updateSetting("projectsView", this.projectsView);
   }
 
-  setShowOnStartup(val) {
+  setShowOnStartup(val: boolean): void {
     const checked = Boolean(val);
     this.showOnStartup = checked;
     this.saveState();
@@ -258,12 +274,12 @@ export class WelcomeStore {
     this.showToast(checked ? "Will show on startup" : "Startup disabled");
   }
 
-  toggleCustomize() {
+  toggleCustomize(): void {
     this.customizing = !this.customizing;
     this.saveState();
   }
 
-  applyConfig(config) {
+  applyConfig(config: MeridianConfig | null | undefined): void {
     if (!config) return;
     if (typeof config.showOnStartup === "boolean") this.showOnStartup = config.showOnStartup;
     if (config.theme) this.theme = normalizeTheme(config.theme);
@@ -276,7 +292,7 @@ export class WelcomeStore {
     this.applyVisualFlags();
   }
 
-  resetLayout() {
+  resetLayout(): void {
     this.panels = [...DEFAULT_STATE.panels];
     this.panelSizes = {};
     this.customizing = false;
@@ -284,12 +300,12 @@ export class WelcomeStore {
     this.showToast("Layout reset");
   }
 
-  selectProject(id) {
+  selectProject(id: string): void {
     this.selectedProjectId = id;
     this.saveState();
   }
 
-  togglePinProject(id) {
+  togglePinProject(id: string): void {
     const target = this.projects.find((p) => p.id === id);
     if (!target) return;
     target.pinned = !target.pinned;
@@ -297,7 +313,7 @@ export class WelcomeStore {
     this.showToast(target.pinned ? `Pinned ${target.name}` : `Unpinned ${target.name}`);
   }
 
-  openProject(project, newWindow = false) {
+  openProject(project: Project | null | undefined, newWindow = false): void {
     if (!project) return;
     this.selectedProjectId = project.id;
     this.saveState();
@@ -309,7 +325,7 @@ export class WelcomeStore {
     this.sendAction("openFolder", { path: targetPath, newWindow: Boolean(newWindow) });
   }
 
-  pinActiveWorkspace() {
+  pinActiveWorkspace(): void {
     if (!this.activeWorkspace || this.isCurrentWorkspacePinned) return;
     const id = `p-${Date.now()}`;
     this.projects.unshift({
@@ -329,7 +345,19 @@ export class WelcomeStore {
     this.showToast(`Pinned ${this.activeWorkspace.name}`);
   }
 
-  addOrUpdateProject({ editId, name, path, branch, color }) {
+  addOrUpdateProject({
+    editId,
+    name,
+    path,
+    branch,
+    color,
+  }: {
+    editId?: string;
+    name: string;
+    path?: string;
+    branch?: string;
+    color?: string;
+  }): boolean {
     const trimmedName = String(name || "").trim();
     if (!trimmedName) return false;
     const projPath = String(path || "").trim();
@@ -381,7 +409,7 @@ export class WelcomeStore {
     return true;
   }
 
-  deleteProject(id) {
+  deleteProject(id: string): void {
     const target = this.projects.find((p) => p.id === id);
     if (!target) return;
     this.projects = this.projects.filter((p) => p.id !== id);
@@ -392,7 +420,7 @@ export class WelcomeStore {
     this.showToast(`Removed ${target.name}`);
   }
 
-  addTask(title) {
+  addTask(title: string): boolean {
     const val = String(title || "").trim();
     if (!val) return false;
     const p = this.selectedProject;
@@ -403,7 +431,7 @@ export class WelcomeStore {
     return true;
   }
 
-  toggleTask(taskId) {
+  toggleTask(taskId: string): void {
     const p = this.selectedProject;
     const t = p?.tasks.find((item) => item.id === taskId);
     if (!t) return;
@@ -411,14 +439,14 @@ export class WelcomeStore {
     this.saveState();
   }
 
-  deleteTask(taskId) {
+  deleteTask(taskId: string): void {
     const p = this.selectedProject;
     if (!p) return;
     p.tasks = p.tasks.filter((item) => item.id !== taskId);
     this.saveState();
   }
 
-  togglePanel(id) {
+  togglePanel(id: PanelId): void {
     if (!PANEL_IDS.has(id)) return;
     this.panels = this.panels.includes(id)
       ? this.panels.filter((p) => p !== id)
@@ -426,14 +454,14 @@ export class WelcomeStore {
     this.saveState();
   }
 
-  removePanel(id) {
+  removePanel(id: PanelId): void {
     if (!this.customizing) return;
     this.panels = this.panels.filter((p) => p !== id);
     this.saveState();
     this.showToast("Panel removed");
   }
 
-  movePanel(id, dir) {
+  movePanel(id: PanelId, dir: number): void {
     const idx = this.panels.indexOf(id);
     const next = idx + Number(dir);
     if (idx >= 0 && next >= 0 && next < this.panels.length) {
@@ -444,7 +472,7 @@ export class WelcomeStore {
     }
   }
 
-  reorderPanels(fromId, toId) {
+  reorderPanels(fromId: PanelId, toId: PanelId): void {
     if (!fromId || !toId || fromId === toId) return;
     const fromIdx = this.panels.indexOf(fromId);
     const toIdx = this.panels.indexOf(toId);
@@ -456,7 +484,7 @@ export class WelcomeStore {
     this.saveState();
   }
 
-  setPanelSize(id, size, immediate = true) {
+  setPanelSize(id: string, size: PanelSize, immediate = true): void {
     if (!id || !size || typeof size !== "object") return;
     const prev = this.panelSizes?.[id] || {};
     this.panelSizes = {
@@ -469,7 +497,7 @@ export class WelcomeStore {
     this.saveState(immediate);
   }
 
-  resetPanelSize(id) {
+  resetPanelSize(id: string): boolean {
     if (!this.panelSizes || !this.panelSizes[id]) return false;
     const next = { ...this.panelSizes };
     delete next[id];
@@ -479,31 +507,31 @@ export class WelcomeStore {
     return true;
   }
 
-  setNotes(val) {
+  setNotes(val: string): void {
     this.notes = val;
-    clearTimeout(this.#notesSaveTimer);
+    if (this.#notesSaveTimer) clearTimeout(this.#notesSaveTimer);
     this.#notesSaveTimer = setTimeout(() => {
       this.#notesSaveTimer = null;
       this.flushSaveState();
     }, 350);
   }
 
-  openProjectDialog(project = null) {
+  openProjectDialog(project: Project | null = null): void {
     this.editingProjectId = project ? project.id : null;
     this.pendingPickedIcon = project ? project.iconDataUrl || null : null;
     this.pendingPickedProject = null;
     this.projectDialogOpen = true;
   }
 
-  openLibrary() {
+  openLibrary(): void {
     this.libraryOpen = true;
   }
 
-  openPalette() {
+  openPalette(): void {
     this.paletteOpen = true;
   }
 
-  sendAction(type, extra = {}) {
+  sendAction(type: string, extra: Record<string, unknown> = {}): void {
     if (vscode) {
       vscode.postMessage({ type, ...extra });
       return;
@@ -517,7 +545,7 @@ export class WelcomeStore {
     }
   }
 
-  handleHostMessage(msg) {
+  handleHostMessage(msg: HostMessage | null | undefined): void {
     if (!msg || !msg.type) return;
 
     if (msg.type === "init") {
@@ -553,14 +581,13 @@ export class WelcomeStore {
     }
   }
 
-  init() {
+  init(): void {
     const initial = loadLocalState();
     this.#hydrate(initial);
     this.applyTheme(this.theme, false);
     this.applyVisualFlags();
 
     if (vscode) {
-      // Wait for saved state from extension host; fall back after 1s if init never arrives
       vscode.postMessage({ type: "ready" });
       setTimeout(() => {
         if (!this.hasReceivedInit) {

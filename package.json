@@ -14,15 +14,23 @@
   "activationEvents": [
     "onStartupFinished"
   ],
-  "main": "./extension.js",
+  "main": "./out/extension.js",
   "scripts": {
-    "build": "vite build",
+    "vscode:prepublish": "npm run build",
+    "build": "npm run build:ext && npm run build:webview",
+    "build:ext": "tsc -p tsconfig.json",
+    "build:webview": "vite build",
+    "check": "tsc -p tsconfig.json --noEmit && svelte-check --tsconfig ./webview-src/tsconfig.json",
     "dev": "vite build --watch"
   },
   "devDependencies": {
     "@lucide/svelte": "^1.98.0",
     "@sveltejs/vite-plugin-svelte": "^5.0.0",
+    "@types/node": "^26.6.12",
+    "@types/vscode": "^1.85.0",
     "svelte": "^5.56.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^5.8.3",
     "vite": "^6.0.0"
   },
   "contributes": {

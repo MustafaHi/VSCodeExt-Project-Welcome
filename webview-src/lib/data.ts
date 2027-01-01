@@ -1,8 +1,22 @@
+import type {
+  ActivityItem,
+  ContributionData,
+  ContributionDay,
+  PanelDef,
+  PanelId,
+  PanelSize,
+  PersistedState,
+  PrItem,
+  Project,
+  ThemeMode,
+  VelocityPoint,
+} from "./types";
+
 export const STORAGE_KEY = "meridian-welcome-ext-v1";
 
-export const THEMES = ["split", "obsidian"];
+export const THEMES: readonly ThemeMode[] = ["split", "obsidian"];
 
-export const PANEL_CATALOG = [
+export const PANEL_CATALOG: readonly PanelDef[] = [
   { id: "quickOpen", title: "Quick open", desc: "Project cards for one-click opening with a dedicated pinned row.", span: "span-12", tone: "indigo" },
   { id: "projects", title: "Projects & tasks", desc: "Tracked repositories merged with each project's checkable todo list.", span: "span-12", tone: "blue" },
   { id: "github", title: "GitHub contributions", desc: "26-week contribution heatmap and streak summary (demo).", span: "span-8", tone: "emerald" },
@@ -13,16 +27,9 @@ export const PANEL_CATALOG = [
   { id: "notes", title: "Scratchpad", desc: "Local monospace notes saved inside your welcome tab.", span: "span-6", tone: "slate" },
 ];
 
-export const PANEL_IDS = new Set(PANEL_CATALOG.map((p) => p.id));
+export const PANEL_IDS = new Set<string>(PANEL_CATALOG.map((p) => p.id));
 
-export const PROJECT_ICONS = {
-  layers: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
-  zap: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
-  grid: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
-  book: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
-};
-
-export const DEFAULT_STATE = {
+export const DEFAULT_STATE: PersistedState = {
   theme: "split",
   hueBg: true,
   coloredCards: false,
@@ -32,7 +39,7 @@ export const DEFAULT_STATE = {
   showOnStartup: true,
   customizing: false,
   selectedProjectId: "aurora",
-  panels: ["quickOpen", "projects", "github", "health", "velocity", "prs"],
+  panels: ["quickOpen", "projects", "github", "health", "velocity", "prs"] as PanelId[],
   panelSizes: {},
   notes: "// release checklist\n- tighten PR retry cap\n- merge panel reorder state\n- tag v0.4.0",
   projects: [
@@ -103,41 +110,49 @@ export const DEFAULT_STATE = {
   ],
 };
 
-export const DEMO_PRS = [
+export const DEMO_PRS: readonly PrItem[] = [
   { id: "#412", title: "feat: modular panel library dialog", repo: "meridian-welcome", state: "Approved", pill: "pill--ok", meta: "2 reviews" },
   { id: "#208", title: "fix: cap webhook retry backoff jitter", repo: "pulse-sync", state: "Review", pill: "pill--warn", meta: "3 comments" },
   { id: "#94", title: "chore: align graphite & daylight tokens", repo: "aurora-ui", state: "Checks", pill: "pill--accent", meta: "CI running" },
 ];
 
-export const DEMO_ACTIVITY = [
+export const DEMO_ACTIVITY: readonly ActivityItem[] = [
   { text: "Merged feat/panel-grid into main", repo: "meridian-welcome", time: "18m" },
   { text: "Completed token contrast check", repo: "aurora-ui", time: "1h" },
   { text: "Opened PR #208 for webhook retry fix", repo: "pulse-sync", time: "3h" },
   { text: "Updated Q4 roadmap notes", repo: "atlas-docs", time: "1d" },
 ];
 
-export const VELOCITY = [
+export const VELOCITY: readonly VelocityPoint[] = [
   { w: "W41", pts: 18 }, { w: "W42", pts: 24 }, { w: "W43", pts: 21 }, { w: "W44", pts: 29 },
   { w: "W45", pts: 26 }, { w: "W46", pts: 31 }, { w: "W47", pts: 28 }, { w: "W48", pts: 34 },
   { w: "W49", pts: 30 }, { w: "W50", pts: 35 }, { w: "W51", pts: 34 }, { w: "W52", pts: 42 },
 ];
 
-function buildContributions() {
-  const weeks = [];
+function buildContributions(): ContributionData {
+  const weeks: ContributionDay[][] = [];
   let total = 0;
   let seed = 2026;
-  const rand = () => {
+  const rand = (): number => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
   const now = new Date("2026-12-31T00:00:00Z");
   for (let w = 25; w >= 0; w--) {
-    const days = [];
+    const days: ContributionDay[] = [];
     for (let d = 6; d >= 0; d--) {
       const date = new Date(now.getTime() - (w * 7 + d) * 86400000);
       const r = rand();
-      const count = r < 0.24 ? 0 : r < 0.5 ? Math.ceil(rand() * 3) : r < 0.8 ? 3 + Math.ceil(rand() * 5) : 8 + Math.ceil(rand() * 8);
-      const level = count === 0 ? 0 : count <= 2 ? 1 : count <= 5 ? 2 : count <= 10 ? 3 : 4;
+      const count =
+        r < 0.24
+          ? 0
+          : r < 0.5
+            ? Math.ceil(rand() * 3)
+            : r < 0.8
+              ? 3 + Math.ceil(rand() * 5)
+              : 8 + Math.ceil(rand() * 8);
+      const level: 0 | 1 | 2 | 3 | 4 =
+        count === 0 ? 0 : count <= 2 ? 1 : count <= 5 ? 2 : count <= 10 ? 3 : 4;
       total += count;
       days.push({ date: date.toISOString().slice(0, 10), count, level });
     }
@@ -146,25 +161,31 @@ function buildContributions() {
   return { weeks, total };
 }
 
-export const GH = buildContributions();
+export const GH: ContributionData = buildContributions();
 
-export function projectProgress(p) {
+export function getPanelSpan(
+  panelSizes: Record<string, PanelSize> | undefined,
+  def: PanelDef
+): number {
+  const custom = panelSizes?.[def.id]?.span;
+  if (typeof custom === "number" && Number.isFinite(custom)) {
+    return Math.max(3, Math.min(12, Math.round(custom)));
+  }
+  const match = /^span-(\d+)$/.exec(def.span);
+  return match ? Number(match[1]) : 6;
+}
+
+export function projectProgress(p: Project | null | undefined): number {
   if (!p?.tasks?.length) return 0;
   return Math.round((p.tasks.filter((t) => t.done).length / p.tasks.length) * 100);
 }
 
-export function normPath(p) {
+export function normPath(p: string | null | undefined): string {
   return String(p || "").trim().replace(/[\\/]+$/, "").toLowerCase();
 }
 
-export function isSamePath(a, b) {
+export function isSamePath(a: string | null | undefined, b: string | null | undefined): boolean {
   const na = normPath(a);
   const nb = normPath(b);
   return Boolean(na && nb && na === nb);
-}
-
-export function getPanelSpan(panelSizes, def) {
-  const custom = panelSizes?.[def?.id]?.span;
-  if (Number.isInteger(custom) && custom >= 3 && custom <= 12) return custom;
-  return Number((def?.span || "span-6").replace("span-", "")) || 6;
 }

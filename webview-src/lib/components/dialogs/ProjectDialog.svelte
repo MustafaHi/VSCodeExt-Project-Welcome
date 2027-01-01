@@ -1,19 +1,20 @@
-<script>
+<script lang="ts">
   import { FolderOpen, X } from '@lucide/svelte';
-  import { store } from '../../store.svelte.js';
+  import { store } from '../../store.svelte';
+  import type { ProjectColor } from '../../types';
 
-  const COLOR_OPTIONS = [
+  const COLOR_OPTIONS: readonly { id: ProjectColor; label: string }[] = [
     { id: 'blue', label: 'Blue' },
     { id: 'emerald', label: 'Emerald' },
     { id: 'indigo', label: 'Indigo' },
     { id: 'amber', label: 'Amber' },
   ];
 
-  let dialogEl = $state(null);
+  let dialogEl = $state<HTMLDialogElement | null>(null);
   let name = $state('');
   let path = $state('');
   let branch = $state('');
-  let color = $state('blue');
+  let color = $state<string>('blue');
 
   const isEditing = $derived(Boolean(store.editingProjectId));
 
@@ -45,14 +46,14 @@
     store.projectDialogOpen = false;
   }
 
-  function handleBackdropClick(e) {
-    if (e.target !== dialogEl) return;
+  function handleBackdropClick(e: MouseEvent) {
+    if (!dialogEl || e.target !== dialogEl) return;
     const r = dialogEl.getBoundingClientRect();
     const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     if (!inside) closeDialog();
   }
 
-  function handleSubmit(e) {
+  function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
     store.addOrUpdateProject({
       editId: store.editingProjectId || '',

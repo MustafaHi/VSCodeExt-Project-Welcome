@@ -1,8 +1,16 @@
-<script>
-  import { DEMO_PRS } from '../../data.js';
+<script lang="ts">
+  import { DEMO_PRS } from '../../data';
+  import type { PanelId } from '../../types';
   import PanelTools from '../PanelTools.svelte';
 
-  let { id, idx, onmove, onremove } = $props();
+  interface Props {
+    id: PanelId;
+    idx: number;
+    onmove: (id: PanelId, dir: number) => void;
+    onremove: (id: PanelId) => void;
+  }
+
+  let { id, idx, onmove, onremove }: Props = $props();
 </script>
 
 <div class="panel__head">

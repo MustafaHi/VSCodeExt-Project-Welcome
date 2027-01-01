@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   import {
     AppWindow,
     BookOpen,
@@ -11,13 +11,22 @@
     X,
     Zap,
   } from '@lucide/svelte';
-  import { isSamePath } from '../../data.js';
-  import { store } from '../../store.svelte.js';
+  import type { Component } from 'svelte';
+  import { isSamePath } from '../../data';
+  import { store } from '../../store.svelte';
+  import type { PanelId, Project, ProjectIcon } from '../../types';
   import PanelTools from '../PanelTools.svelte';
 
-  let { id, idx, onmove, onremove } = $props();
+  interface Props {
+    id: PanelId;
+    idx: number;
+    onmove: (id: PanelId, dir: number) => void;
+    onremove: (id: PanelId) => void;
+  }
 
-  const ICON_MAP = {
+  let { id, idx, onmove, onremove }: Props = $props();
+
+  const ICON_MAP: Record<ProjectIcon, Component<{ size?: number; strokeWidth?: number }>> = {
     layers: Layers,
     zap: Zap,
     grid: LayoutGrid,
@@ -43,14 +52,14 @@
   const otherList = $derived(filteredProjects.filter((p) => !p.pinned));
   const pinnedTotal = $derived(store.pinnedProjects.length);
 
-  function shortPath(p) {
+  function shortPath(p: Project): string {
     if (!p.path) return p.branch || 'No folder linked';
     const parts = p.path.split(/[\\/]/).filter(Boolean);
     if (parts.length <= 2) return p.path;
     return `…/${parts.slice(-2).join('/')}`;
   }
 
-  function handleSearchKeydown(e) {
+  function handleSearchKeydown(e: KeyboardEvent) {
     if (e.key === 'Enter' && filteredProjects[0]) {
       e.preventDefault();
       store.openProject(filteredProjects[0]);
@@ -103,7 +112,7 @@
   </div>
 </div>
 
-{#snippet projectCard(p)}
+{#snippet projectCard(p: Project)}
   {const isCurrentWs = $derived(Boolean(store.activeWorkspace && isSamePath(p.path, store.activeWorkspace.path)))}
   {const dotCls = $derived(p.status === 'Active' ? 'status-dot--active' : p.status === 'Review' ? 'status-dot--review' : 'status-dot--paused')}
   {const hasImgIcon = $derived(typeof p.iconDataUrl === 'string' && p.iconDataUrl.startsWith('data:image/'))}

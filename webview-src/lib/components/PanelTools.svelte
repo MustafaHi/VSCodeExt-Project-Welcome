@@ -1,8 +1,16 @@
-<script>
+<script lang="ts">
   import { ArrowLeft, ArrowRight, GripVertical, X } from '@lucide/svelte';
-  import { store } from '../store.svelte.js';
+  import { store } from '../store.svelte';
+  import type { PanelId } from '../types';
 
-  let { id, idx, onmove, onremove } = $props();
+  interface Props {
+    id: PanelId;
+    idx: number;
+    onmove: (id: PanelId, dir: number) => void;
+    onremove: (id: PanelId) => void;
+  }
+
+  let { id, idx, onmove, onremove }: Props = $props();
 </script>
 
 {#if store.customizing}

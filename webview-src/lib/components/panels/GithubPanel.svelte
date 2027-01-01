@@ -1,21 +1,32 @@
-<script>
-  import { GH } from '../../data.js';
-  import { store } from '../../store.svelte.js';
+<script lang="ts">
+  import { GH } from '../../data';
+  import { store } from '../../store.svelte';
+  import type { PanelId } from '../../types';
   import PanelTools from '../PanelTools.svelte';
 
-  let { id, idx, onmove, onremove } = $props();
+  interface Props {
+    id: PanelId;
+    idx: number;
+    onmove: (id: PanelId, dir: number) => void;
+    onremove: (id: PanelId) => void;
+  }
+
+  let { id, idx, onmove, onremove }: Props = $props();
 
   const DEFAULT_READOUT = 'Hover a cell to inspect date';
   let hoverText = $state(DEFAULT_READOUT);
 
-  function handlePointerOver(e) {
-    const cell = e.target.closest?.('.gh-cell[title]');
+  function handlePointerOver(e: PointerEvent) {
+    const target = e.target as HTMLElement | null;
+    const cell = target?.closest('.gh-cell[title]') as HTMLElement | null;
     if (cell) hoverText = cell.title;
   }
 
-  function handlePointerOut(e) {
-    const cell = e.target.closest?.('.gh-cell[title]');
-    if (cell && (!e.relatedTarget || !e.relatedTarget.closest?.('.gh-cell[title]'))) {
+  function handlePointerOut(e: PointerEvent) {
+    const target = e.target as HTMLElement | null;
+    const related = e.relatedTarget as HTMLElement | null;
+    const cell = target?.closest('.gh-cell[title]');
+    if (cell && (!related || !related.closest('.gh-cell[title]'))) {
       hoverText = DEFAULT_READOUT;
     }
   }
