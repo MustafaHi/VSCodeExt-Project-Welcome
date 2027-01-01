@@ -4,22 +4,14 @@ export type ProjectColor = "blue" | "emerald" | "indigo" | "amber";
 export type ProjectIcon = "layers" | "zap" | "grid" | "book";
 export type ProjectStatus = "Active" | "Review" | "Paused";
 
-export type PanelId =
-  | "quickOpen"
-  | "projects"
-  | "github"
-  | "health"
-  | "velocity"
-  | "prs"
-  | "activity"
-  | "notes";
+export type PanelId = "quickOpen" | "projects" | "activity" | "notes" | "health";
 
 export interface PanelDef {
   id: PanelId;
   title: string;
   desc: string;
   span: string;
-  tone: "blue" | "indigo" | "emerald" | "teal" | "cyan" | "amber" | "slate";
+  tone: "blue" | "indigo" | "emerald" | "teal" | "slate";
 }
 
 export interface PanelSize {
@@ -44,7 +36,8 @@ export interface Project {
   icon: ProjectIcon | null;
   iconDataUrl: string | null;
   pinned?: boolean;
-  progress?: number;
+  lastOpened?: number;
+  source?: "manual" | "discovered";
   tasks: Task[];
 }
 
@@ -55,6 +48,22 @@ export interface ActiveWorkspace {
   iconDataUrl: string | null;
 }
 
+export interface DiscoveredProject {
+  name: string;
+  path: string;
+  branch: string;
+  iconDataUrl: string | null;
+  lastOpened: number;
+}
+
+export interface LocalCommit {
+  repo: string;
+  hash: string;
+  message: string;
+  timestamp: number;
+  timeAgo: string;
+}
+
 export interface MeridianConfig {
   showOnStartup?: boolean;
   theme?: ThemeMode;
@@ -62,7 +71,7 @@ export interface MeridianConfig {
   coloredCards?: boolean;
   showProjectIcons?: boolean;
   projectsView?: ProjectsView;
-  githubUsername?: string;
+  scanFolders?: string[];
 }
 
 export interface PersistedState {
@@ -71,7 +80,6 @@ export interface PersistedState {
   coloredCards: boolean;
   showIcons: boolean;
   projectsView: ProjectsView;
-  githubUsername: string;
   showOnStartup: boolean;
   customizing: boolean;
   selectedProjectId: string | null;
@@ -94,40 +102,17 @@ export type HostMessage =
       state: Partial<PersistedState> | null;
       config: MeridianConfig;
       activeWorkspace: ActiveWorkspace | null;
+      discoveredProjects?: DiscoveredProject[];
+      recentCommits?: LocalCommit[];
+    }
+  | {
+      type: "discoveryUpdated";
+      activeWorkspace: ActiveWorkspace | null;
+      discoveredProjects?: DiscoveredProject[];
+      recentCommits?: LocalCommit[];
     }
   | { type: "configUpdated"; config: MeridianConfig }
   | { type: "openNewProject" }
   | { type: "openAddPanel" }
   | { type: "resetLayout" }
   | { type: "projectPicked"; project: PickedProjectPayload };
-
-export interface PrItem {
-  id: string;
-  title: string;
-  repo: string;
-  state: string;
-  pill: string;
-  meta: string;
-}
-
-export interface ActivityItem {
-  text: string;
-  repo: string;
-  time: string;
-}
-
-export interface VelocityPoint {
-  w: string;
-  pts: number;
-}
-
-export interface ContributionDay {
-  date: string;
-  count: number;
-  level: 0 | 1 | 2 | 3 | 4;
-}
-
-export interface ContributionData {
-  weeks: ContributionDay[][];
-  total: number;
-}

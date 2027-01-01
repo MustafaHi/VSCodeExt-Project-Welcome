@@ -3,7 +3,6 @@
   import type { Component } from 'svelte';
   import {
     ArrowUpRight,
-    BarChart3,
     CheckSquare,
     Clock,
     FilePlus2,
@@ -11,26 +10,25 @@
     Folder,
     FolderOpen,
     GitBranch,
+    GitCommitHorizontal,
     Image,
     LayoutGrid,
     Palette,
     Plus,
+    RefreshCw,
     RotateCcw,
     Search,
     Settings,
     SlidersHorizontal,
     Sparkles,
   } from '@lucide/svelte';
-  import { DEMO_PRS, GH, PANEL_CATALOG, getPanelSpan } from './lib/data';
+  import { PANEL_CATALOG, getPanelSpan } from './lib/data';
   import { store } from './lib/store.svelte';
   import type { HostMessage, PanelDef, PanelId, ThemeMode } from './lib/types';
 
   import ProjectsPanel from './lib/components/panels/ProjectsPanel.svelte';
   import QuickOpenPanel from './lib/components/panels/QuickOpenPanel.svelte';
-  import GithubPanel from './lib/components/panels/GithubPanel.svelte';
   import HealthPanel from './lib/components/panels/HealthPanel.svelte';
-  import VelocityPanel from './lib/components/panels/VelocityPanel.svelte';
-  import PrsPanel from './lib/components/panels/PrsPanel.svelte';
   import ActivityPanel from './lib/components/panels/ActivityPanel.svelte';
   import NotesPanel from './lib/components/panels/NotesPanel.svelte';
 
@@ -73,12 +71,9 @@
   const PANEL_COMPONENTS: Record<PanelId, Component<PanelComponentProps>> = {
     quickOpen: QuickOpenPanel,
     projects: ProjectsPanel,
-    github: GithubPanel,
-    health: HealthPanel,
-    velocity: VelocityPanel,
-    prs: PrsPanel,
     activity: ActivityPanel,
     notes: NotesPanel,
+    health: HealthPanel,
   };
 
   const THEME_OPTIONS: readonly { id: ThemeMode; label: string }[] = [
@@ -90,7 +85,7 @@
     { id: 'overview', label: 'Overview', panel: null, Icon: LayoutGrid },
     { id: 'projects', label: 'Projects', panel: 'quickOpen', Icon: Folder },
     { id: 'tasks', label: 'Tasks', panel: 'projects', Icon: CheckSquare },
-    { id: 'insights', label: 'Insights', panel: 'github', Icon: BarChart3 },
+    { id: 'activity', label: 'Activity', panel: 'activity', Icon: GitCommitHorizontal },
     { id: 'notes', label: 'Scratchpad', panel: 'notes', Icon: FileText },
   ];
 
@@ -122,7 +117,7 @@
     `${store.panelCount} panel${store.panelCount === 1 ? '' : 's'}`
   );
   const summaryMeta = $derived(
-    `${store.projects.length} projects · 14d streak · ${DEMO_PRS.length} open PRs`
+    `${store.pinnedProjects.length} pinned · ${store.projects.length} ${store.projects.length === 1 ? 'repo' : 'repos'} · ${store.openTasksCount} open ${store.openTasksCount === 1 ? 'task' : 'tasks'}`
   );
 
   function prefersReducedMotion() {
@@ -547,8 +542,7 @@
         <div class="sw-brand">
           <h1 class="sw-brand-name">Welcome</h1>
           <span class="meta-divider" aria-hidden="true"></span>
-          <span class="meta-inline" id="summaryMeta">{summaryMeta}</span>
-          <span class="sw-brand-tag">demo</span>
+          <span class="meta-inline tabular" id="summaryMeta">{summaryMeta}</span>
         </div>
       </div>
 
@@ -596,6 +590,16 @@
         >
           <Image size={12} strokeWidth={2} aria-hidden="true" />
           <span>Icons</span>
+        </button>
+        <button
+          type="button"
+          class="bar-btn"
+          onclick={() => store.refreshDiscovery()}
+          title="Rescan local repos and commits"
+          style="display:inline-flex;align-items:center;gap:5px;"
+        >
+          <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
+          <span>Sync</span>
         </button>
         <button
           type="button"
@@ -656,36 +660,36 @@
     <section class="sw-hero-kpis" aria-label="Workspace highlights">
       <div class="sw-kpi sw-kpi--lavender">
         <div class="sw-kpi-head">
-          <span class="sw-kpi-label">Sprint completion</span>
+          <span class="sw-kpi-label">Pinned projects</span>
           <button
             type="button"
             class="sw-kpi-arrow"
-            aria-label="Jump to sprint summary"
-            style="border:0;"
-            onclick={() => focusPanel('health')}
+            aria-label="Jump to quick open"
+            onclick={() => focusPanel('quickOpen')}
           >
             <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
-        <div class="sw-kpi-value">{store.sprintPct}%</div>
-        <div class="sw-kpi-meta tabular">{store.completedTasksCount}/{store.allTasks.length} tasks done</div>
+        <div class="sw-kpi-value">{store.pinnedProjects.length}</div>
+        <div class="sw-kpi-meta tabular">ready for one-click launch</div>
       </div>
 
       <div class="sw-kpi sw-kpi--butter">
         <div class="sw-kpi-head">
-          <span class="sw-kpi-label">Active streak</span>
+          <span class="sw-kpi-label">Tracked repos</span>
           <button
             type="button"
             class="sw-kpi-arrow"
-            aria-label="Jump to contributions"
-            style="border:0;"
-            onclick={() => focusPanel('github')}
+            aria-label="Jump to quick open"
+            onclick={() => focusPanel('quickOpen')}
           >
             <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
-        <div class="sw-kpi-value">14d</div>
-        <div class="sw-kpi-meta tabular">{GH.total} contributions · 26w</div>
+        <div class="sw-kpi-value">{store.projects.length}</div>
+        <div class="sw-kpi-meta tabular">
+          {store.recentCommits.length} recent {store.recentCommits.length === 1 ? 'commit' : 'commits'}
+        </div>
       </div>
 
       <div class="sw-kpi sw-kpi--bordered">
@@ -695,31 +699,29 @@
             type="button"
             class="sw-kpi-arrow"
             aria-label="Jump to tasks"
-            style="border:0;"
             onclick={() => focusPanel('projects')}
           >
             <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
         <div class="sw-kpi-value">{store.openTasksCount}</div>
-        <div class="sw-kpi-meta tabular">across {store.projects.length} tracked repos</div>
+        <div class="sw-kpi-meta tabular">across {store.projects.length} local {store.projects.length === 1 ? 'repo' : 'repos'}</div>
       </div>
 
       <div class="sw-kpi sw-kpi--elevated">
         <div class="sw-kpi-head">
-          <span class="sw-kpi-label">Open pull requests</span>
+          <span class="sw-kpi-label">Task completion</span>
           <button
             type="button"
             class="sw-kpi-arrow"
-            aria-label="Jump to pull requests"
-            style="border:0;"
-            onclick={() => focusPanel('prs')}
+            aria-label="Jump to tasks summary"
+            onclick={() => focusPanel('health')}
           >
             <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
-        <div class="sw-kpi-value">{DEMO_PRS.length}</div>
-        <div class="sw-kpi-meta">review &amp; CI queue</div>
+        <div class="sw-kpi-value">{store.taskCompletionPct}%</div>
+        <div class="sw-kpi-meta tabular">{store.completedTasksCount}/{store.allTasks.length} tasks done</div>
       </div>
     </section>
 

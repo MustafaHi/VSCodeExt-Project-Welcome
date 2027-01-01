@@ -5,6 +5,31 @@ import * as os from "os";
 import * as crypto from "crypto";
 
 const STATE_KEY = "meridian.welcome.state.v1";
+const MAX_DISCOVERED_REPOS = 40;
+const MAX_LOCAL_COMMITS = 15;
+const MAX_SCAN_DEPTH = 2;
+
+const SKIP_DIRS = new Set([
+  "node_modules",
+  ".git",
+  "dist",
+  "out",
+  "build",
+  ".next",
+  ".cache",
+  "target",
+  ".turbo",
+  ".svelte-kit",
+  "vendor",
+]);
+
+const DEFAULT_SCAN_ROOTS = [
+  "Projects",
+  path.join("Documents", "Projects"),
+  "Code",
+  "dev",
+  "repos",
+];
 
 type ThemeMode = "split" | "obsidian";
 type ProjectsView = "list" | "cards";
@@ -16,7 +41,7 @@ interface MeridianConfig {
   coloredCards: boolean;
   showProjectIcons: boolean;
   projectsView: ProjectsView;
-  githubUsername: string;
+  scanFolders: string[];
 }
 
 interface ActiveWorkspace {
@@ -24,6 +49,22 @@ interface ActiveWorkspace {
   path: string;
   branch: string;
   iconDataUrl: string | null;
+}
+
+interface DiscoveredProject {
+  name: string;
+  path: string;
+  branch: string;
+  iconDataUrl: string | null;
+  lastOpened: number;
+}
+
+interface LocalCommit {
+  repo: string;
+  hash: string;
+  message: string;
+  timestamp: number;
+  timeAgo: string;
 }
 
 interface WebviewMessage {
@@ -58,7 +99,7 @@ function getMeridianConfig(): MeridianConfig {
     coloredCards: config.get<boolean>("coloredCards", false),
     showProjectIcons: config.get<boolean>("showProjectIcons", true),
     projectsView: config.get<ProjectsView>("projectsView", "cards"),
-    githubUsername: config.get<string>("githubUsername", "alex-dev"),
+    scanFolders: config.get<string[]>("scanFolders", []),
   };
 }
 
@@ -102,6 +143,14 @@ export function activate(context: vscode.ExtensionContext): void {
           type: "configUpdated",
           config: getMeridianConfig(),
         });
+        if (e.affectsConfiguration("meridian.scanFolders")) {
+          void sendDiscoveryUpdate(context, activePanel.webview);
+        }
+      }
+    }),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      if (activePanel && webviewReady) {
+        void sendDiscoveryUpdate(context, activePanel.webview);
       }
     })
   );
@@ -187,6 +236,12 @@ async function handleMessage(
       }
       break;
     }
+    case "refreshDiscovery": {
+      if (activePanel && webviewReady) {
+        await sendDiscoveryUpdate(context, activePanel.webview);
+      }
+      break;
+    }
     case "saveState": {
       if (msg.state && typeof msg.state === "object" && !Array.isArray(msg.state)) {
         const serialized = JSON.stringify(msg.state);
@@ -268,13 +323,17 @@ async function handleMessage(
   }
 }
 
-async function sendInitState(
-  context: vscode.ExtensionContext,
-  webview: vscode.Webview
-): Promise<void> {
-  const savedState = context.globalState.get<Record<string, unknown>>(STATE_KEY) || null;
+async function gatherDiscoveryPayload(
+  savedState: Record<string, unknown> | null,
+  config: MeridianConfig
+): Promise<{
+  activeWorkspace: ActiveWorkspace | null;
+  discoveredProjects: DiscoveredProject[];
+  recentCommits: LocalCommit[];
+}> {
   const activeFolder = vscode.workspace.workspaceFolders?.[0];
   let activeWorkspace: ActiveWorkspace | null = null;
+
   if (activeFolder) {
     const folderPath = activeFolder.uri.fsPath;
     const [branch, iconDataUrl] = await Promise.all([
@@ -289,12 +348,105 @@ async function sendInitState(
     };
   }
 
+  const discoveredProjects = await discoverLocalRepos(config.scanFolders);
+
+  // Include active workspace folders so currently open repos are always tracked
+  const workspaceFolders = vscode.workspace.workspaceFolders || [];
+  for (const wf of workspaceFolders) {
+    const wsPath = wf.uri.fsPath;
+    const norm = normPath(wsPath);
+    const existing = discoveredProjects.find((p) => normPath(p.path) === norm);
+    if (existing) {
+      existing.lastOpened = Date.now();
+    } else {
+      const [branch, iconDataUrl] = await Promise.all([
+        detectGitBranch(wsPath),
+        detectProjectIconDataUrl(wsPath),
+      ]);
+      discoveredProjects.unshift({
+        name: wf.name,
+        path: wsPath,
+        branch,
+        iconDataUrl,
+        lastOpened: Date.now(),
+      });
+    }
+  }
+
+  // Gather local commits from saved projects + discovered projects (up to 12 most recent)
+  const commitCandidateMap = new Map<string, { name: string; path: string; lastOpened: number }>();
+  const savedProjects = Array.isArray(savedState?.projects) ? savedState.projects : [];
+  for (const p of savedProjects) {
+    if (p && typeof p === "object" && typeof p.path === "string" && p.path.trim()) {
+      const key = normPath(p.path);
+      commitCandidateMap.set(key, {
+        name: String(p.name || path.basename(p.path)),
+        path: p.path,
+        lastOpened: typeof p.lastOpened === "number" ? p.lastOpened : 0,
+      });
+    }
+  }
+  for (const p of discoveredProjects) {
+    const key = normPath(p.path);
+    if (!commitCandidateMap.has(key)) {
+      commitCandidateMap.set(key, {
+        name: p.name,
+        path: p.path,
+        lastOpened: p.lastOpened,
+      });
+    }
+  }
+
+  const commitTargets = [...commitCandidateMap.values()]
+    .sort((a, b) => b.lastOpened - a.lastOpened)
+    .slice(0, 12);
+  const recentCommits = await detectLocalCommits(commitTargets);
+
+  return { activeWorkspace, discoveredProjects, recentCommits };
+}
+
+async function sendInitState(
+  context: vscode.ExtensionContext,
+  webview: vscode.Webview
+): Promise<void> {
+  const savedState = context.globalState.get<Record<string, unknown>>(STATE_KEY) || null;
+  const config = getMeridianConfig();
+  const { activeWorkspace, discoveredProjects, recentCommits } = await gatherDiscoveryPayload(
+    savedState,
+    config
+  );
+
   webview.postMessage({
     type: "init",
     state: savedState,
-    config: getMeridianConfig(),
+    config,
     activeWorkspace,
+    discoveredProjects,
+    recentCommits,
   });
+}
+
+async function sendDiscoveryUpdate(
+  context: vscode.ExtensionContext,
+  webview: vscode.Webview
+): Promise<void> {
+  const savedState = context.globalState.get<Record<string, unknown>>(STATE_KEY) || null;
+  const config = getMeridianConfig();
+  const { activeWorkspace, discoveredProjects, recentCommits } = await gatherDiscoveryPayload(
+    savedState,
+    config
+  );
+
+  webview.postMessage({
+    type: "discoveryUpdated",
+    activeWorkspace,
+    discoveredProjects,
+    recentCommits,
+  });
+}
+
+function normPath(p: string): string {
+  return path.resolve(p).replace(/[\\/]+$/, "").toLowerCase();
 }
 
 function resolveUserPath(p: unknown): string {
@@ -305,17 +457,112 @@ function resolveUserPath(p: unknown): string {
   return p;
 }
 
-async function detectGitBranch(folderPath: string): Promise<string> {
+function getScanRoots(customFolders: string[]): string[] {
+  const home = os.homedir();
+  const rawRoots =
+    Array.isArray(customFolders) && customFolders.length > 0
+      ? customFolders.map((f) => resolveUserPath(f))
+      : DEFAULT_SCAN_ROOTS.map((rel) => path.join(home, rel));
+
+  const seen = new Set<string>();
+  const validRoots: string[] = [];
+  for (const r of rawRoots) {
+    if (!r) continue;
+    try {
+      if (!fs.existsSync(r)) continue;
+      const stat = fs.statSync(r);
+      if (!stat.isDirectory()) continue;
+      const key = normPath(r);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      validRoots.push(r);
+    } catch {
+      // skip unreadable roots
+    }
+  }
+  return validRoots;
+}
+
+async function discoverLocalRepos(customFolders: string[]): Promise<DiscoveredProject[]> {
+  const roots = getScanRoots(customFolders);
+  const found = new Map<string, { path: string; name: string; mtime: number }>();
+
+  async function scanDir(dir: string, depth: number): Promise<void> {
+    if (depth > MAX_SCAN_DEPTH) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    // Check if this directory itself is a Git repo (don't recurse into sub-folders once matched)
+    if (depth > 0 && entries.some((e) => e.name === ".git")) {
+      try {
+        const stat = await fs.promises.stat(dir);
+        const key = normPath(dir);
+        if (!found.has(key)) {
+          found.set(key, { path: dir, name: path.basename(dir), mtime: stat.mtimeMs });
+        }
+      } catch {
+        // ignore unreadable stat
+      }
+      return;
+    }
+
+    if (depth === MAX_SCAN_DEPTH) return;
+
+    await Promise.all(
+      entries
+        .filter((e) => e.isDirectory() && !e.name.startsWith(".") && !SKIP_DIRS.has(e.name))
+        .map((e) => scanDir(path.join(dir, e.name), depth + 1))
+    );
+  }
+
+  await Promise.all(roots.map((root) => scanDir(root, 0)));
+
+  const sorted = [...found.values()]
+    .sort((a, b) => b.mtime - a.mtime)
+    .slice(0, MAX_DISCOVERED_REPOS);
+
+  return Promise.all(
+    sorted.map(async (item) => {
+      const [branch, iconDataUrl] = await Promise.all([
+        detectGitBranch(item.path),
+        detectProjectIconDataUrl(item.path),
+      ]);
+      return {
+        name: item.name,
+        path: item.path,
+        branch,
+        iconDataUrl,
+        lastOpened: Math.round(item.mtime),
+      };
+    })
+  );
+}
+
+async function resolveGitDir(folderPath: string): Promise<string | null> {
   try {
     const dotGit = path.join(folderPath, ".git");
     const stat = await fs.promises.stat(dotGit);
-    let gitDir = dotGit;
+    if (stat.isDirectory()) return dotGit;
     if (stat.isFile()) {
       const content = (await fs.promises.readFile(dotGit, "utf8")).trim();
       const m = content.match(/^gitdir:\s*(.+)$/);
-      if (!m) return "";
-      gitDir = path.resolve(folderPath, m[1].trim());
+      if (!m) return null;
+      return path.resolve(folderPath, m[1].trim());
     }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function detectGitBranch(folderPath: string): Promise<string> {
+  try {
+    const gitDir = await resolveGitDir(folderPath);
+    if (!gitDir) return "";
     const headFile = path.join(gitDir, "HEAD");
     const head = (await fs.promises.readFile(headFile, "utf8")).trim();
     const match = head.match(/^ref:\s+refs\/heads\/(.+)$/);
@@ -323,6 +570,77 @@ async function detectGitBranch(folderPath: string): Promise<string> {
   } catch {
     return "";
   }
+}
+
+function formatTimeAgo(timestampMs: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - timestampMs) / 1000));
+  if (diffSec < 60) return "now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) return `${diffDay}d`;
+  const diffWk = Math.floor(diffDay / 7);
+  if (diffWk < 5) return `${diffWk}w`;
+  const diffMo = Math.floor(diffDay / 30);
+  return `${diffMo}mo`;
+}
+
+async function detectLocalCommits(
+  repos: { name: string; path: string }[]
+): Promise<LocalCommit[]> {
+  const all: LocalCommit[] = [];
+
+  await Promise.all(
+    repos.map(async (repo) => {
+      try {
+        const gitDir = await resolveGitDir(repo.path);
+        if (!gitDir) return;
+        const reflogPath = path.join(gitDir, "logs", "HEAD");
+        const content = await fs.promises.readFile(reflogPath, "utf8");
+        const lines = content.trim().split(/\r?\n/).slice(-40);
+
+        for (const line of lines) {
+          const tabIdx = line.indexOf("\t");
+          if (tabIdx < 0) continue;
+          const meta = line.slice(0, tabIdx);
+          const rawMsg = line.slice(tabIdx + 1).trim();
+
+          const isCommitOrMerge =
+            rawMsg.startsWith("commit:") ||
+            rawMsg.startsWith("commit (initial):") ||
+            rawMsg.startsWith("commit (amend):") ||
+            rawMsg.startsWith("merge ");
+          if (!isCommitOrMerge) continue;
+
+          const parts = meta.split(" ");
+          if (parts.length < 4) continue;
+          const hash = parts[1].slice(0, 7);
+          const unixSec = Number(parts[parts.length - 2]);
+          if (!Number.isFinite(unixSec) || unixSec <= 0) continue;
+
+          const cleanMsg = rawMsg
+            .replace(/^commit(?:\s+\([^)]+\))?:\s*/, "")
+            .trim();
+          if (!cleanMsg) continue;
+
+          const timestamp = unixSec * 1000;
+          all.push({
+            repo: repo.name,
+            hash,
+            message: cleanMsg,
+            timestamp,
+            timeAgo: formatTimeAgo(timestamp),
+          });
+        }
+      } catch {
+        // ignore repos without reflog
+      }
+    })
+  );
+
+  return all.sort((a, b) => b.timestamp - a.timestamp).slice(0, MAX_LOCAL_COMMITS);
 }
 
 async function detectProjectIconDataUrl(folderPath: string): Promise<string | null> {

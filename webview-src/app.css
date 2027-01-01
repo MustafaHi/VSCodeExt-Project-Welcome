@@ -1209,6 +1209,7 @@ kbd {
 .proj-list.is-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  align-content: start;
   gap: 11px;
 }
 
@@ -1216,6 +1217,7 @@ kbd {
   position: relative;
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 8px;
   padding: 10px 12px;
   border-radius: var(--sw-radius-md);
@@ -1352,6 +1354,36 @@ kbd {
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 280px;
+}
+
+.panel[data-panel-id="projects"]:not([style*="min-height"]) .proj-merged-layout {
+  max-height: 420px;
+}
+
+.proj-merged-layout .proj-list {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sw-obsidian-600) transparent;
+}
+
+.proj-merged-layout .proj-list::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.proj-merged-layout .proj-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.proj-merged-layout .proj-list::-webkit-scrollbar-thumb {
+  background: var(--sw-obsidian-600);
+  border-radius: var(--sw-radius-pill);
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 .proj-tasks-pane {
@@ -1364,6 +1396,8 @@ kbd {
   background: var(--sw-bg-card-on-light);
   color: var(--sw-text-primary);
   min-width: 0;
+  min-height: 220px;
+  overflow: hidden;
 }
 
 [data-theme="split"] .panel[data-panel-id="projects"] .proj-tasks-pane {
@@ -1905,12 +1939,45 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sw-obsidian-600) transparent;
+}
+
+.task-list::-webkit-scrollbar,
+.row-list::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.task-list::-webkit-scrollbar-track,
+.row-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.task-list::-webkit-scrollbar-thumb,
+.row-list::-webkit-scrollbar-thumb {
+  background: var(--sw-obsidian-600);
+  border-radius: var(--sw-radius-pill);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.task-list::-webkit-scrollbar-thumb:hover,
+.row-list::-webkit-scrollbar-thumb:hover {
+  background: var(--sw-obsidian-500);
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 .task-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   gap: 10px;
   padding: 9px 12px;
   border-radius: var(--sw-radius-sm);
@@ -2265,15 +2332,26 @@ kbd {
 /* ==========================================================================
    PRs & Activity Rows
    ========================================================================== */
+.panel[data-panel-id="activity"]:not([style*="min-height"]) {
+  max-height: 340px;
+}
+
 .row-list {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sw-obsidian-600) transparent;
 }
 
 .list-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   gap: 10px;
   padding: 9px 6px;
   border-bottom: 1px solid var(--sw-border-subtle);
@@ -2884,6 +2962,9 @@ kbd {
   .span-12 { grid-column: span 12; }
   .panel[data-panel-id="github"] { grid-column: span 12; }
   .proj-merged-layout { grid-template-columns: 1fr; }
+  .panel[data-panel-id="projects"]:not([style*="min-height"]) .proj-merged-layout { max-height: none; }
+  .proj-merged-layout .proj-list { max-height: 280px; }
+  .proj-tasks-pane .task-list { max-height: 300px; }
 }
 
 @container (max-width: 720px) {

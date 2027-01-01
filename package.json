@@ -102,10 +102,13 @@
           "default": "cards",
           "description": "Display tracked projects as compact list rows or a card grid."
         },
-        "meridian.githubUsername": {
-          "type": "string",
-          "default": "alex-dev",
-          "description": "GitHub username label displayed on the contributions panel."
+        "meridian.scanFolders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Additional local folders to scan (up to 2 levels deep) for Git repositories. When empty, Meridian scans common folders like ~/Projects, ~/Documents/Projects, ~/Code, ~/dev, and ~/repos."
         }
       }
     }

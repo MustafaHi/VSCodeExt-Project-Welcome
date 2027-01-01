@@ -1,29 +1,37 @@
 # Meridian — Project Welcome for VS Code
 
-Replaces the default VS Code Welcome tab with a flat, modular project management dashboard featuring customizable panels, local persistence, and Git-aware folder launching.
+Replaces the default VS Code Welcome tab with a zero-setup local project launcher and customizable bento dashboard built on real local data.
 
 ## Features
-- **Modular Panel Grid (`+ Add panel` & `Customize`)**: Add, remove (in Customize mode), drag-and-drop reorder, and resize cards across the 12-column grid (mouse corner handle or keyboard `ArrowLeft`/`ArrowRight`; double-click or `Enter`/`Home` to reset) — saved in VS Code `globalState`.
-- **Included Demo Panels**: Projects (`List` or `Cards` view with optional embedded project icons), Workspace Tasks (with quick-add), 26-week GitHub Contributions heatmap, Sprint Summary, Weekly Velocity bars, Pull Requests, Recent Activity, and Scratchpad.
+- **Zero-Setup Local Discovery**: Automatically scans common project directories (`~/Projects`, `~/Documents/Projects`, `~/Code`, `~/dev`, `~/repos`)—or custom paths in `meridian.scanFolders`—up to 2 levels deep for Git repositories, detects `.git/HEAD` branches and local icons (32 KB cap), and remembers every opened workspace.
+- **Quick Open Cards**: Dedicated **Pinned** row and **Projects** row with live filtering, one-click open (current or new window), and pin/unpin toggles.
+- **Merged Projects & Tasks**: Select any local repo to manage its checkable todo list, add tasks, edit metadata, or link a folder—all in one panel.
+- **Local Git Activity**: Displays recent commits and merges parsed directly from local `.git/logs/HEAD` reflogs (fast, offline, no child processes).
+- **Modular Panel Grid (`+ Add panel` & `Customize`)**: Add, remove, drag-and-drop reorder, and resize panels across a 12-column grid (mouse corner handle or keyboard `ArrowLeft`/`ArrowRight`; double-click or `Enter`/`Home` to reset)—saved in VS Code `globalState`.
 - **Visual Toggles**:
-  - **Palettes**: `Split Editorial` (default — dark shell `#121216` with crisp cool-gray split panel `#E8E9EC`, lavender & butter accents) and `Obsidian Mono` (unified dark hairline canvas `#141416` with soft lavender & white active pills)
-  - **Hue bg**: Toggle the soft ambient hue background on or off
+  - **Palettes**: `Split Editorial` (default — dark shell `#121216` with `#E8E9EC` split panel, lavender & butter accents) and `Obsidian Mono` (unified dark hairline canvas `#141416` with lavender & white active pills)
+  - **Hue bg**: Toggle the soft ambient hue background
   - **Colored cards**: Toggle subtle tinted hue colors on panels and project cards
-  - **Project icons**: Automatically displays a project's local `icon.svg` / `icon.png` / `favicon` when added from disk, falling back to an icon or initial badge
-- **Real VS Code Actions**: Open folders, clone repositories, create new files, open recent workspaces, auto-detect `.git/HEAD` branches, and toggle `meridian.showOnStartup`.
+  - **Project icons**: Show detected local `icon.svg` / `icon.png` / `favicon` or fallback icon/initial
 
 ## Architecture
-- **Extension Host** (`extension.js`): Manages VS Code commands, settings, `globalState` persistence, async `.git/HEAD` branch detection, and local project icon discovery (32 KB cap).
-- **Webview UI** (`webview-src/`): Built with **Svelte 5** and bundled with **Vite** into `media/dist/` (`index.html`, `app.js`, `styles.css`).
+- **Extension Host** (`src/extension.ts` → `out/extension.js`): Strict TypeScript managing VS Code commands, settings, `globalState` persistence, local repo discovery, `.git/HEAD` branch & `.git/logs/HEAD` commit parsing, and local icon discovery.
+- **Webview UI** (`webview-src/` → `media/dist/`): Strict TypeScript + **Svelte 5** runes, bundled with **Vite**.
+
+## Scripts
+```powershell
+npm run check   # Type-check extension host (tsc) and webview (svelte-check)
+npm run build   # Compile extension host and build webview bundle
+npm run dev     # Watch-build webview bundle
+```
 
 ## Run Locally
-1. Install dependencies and build the webview bundle:
+1. Install dependencies and build:
    ```powershell
    npm install && npm run build
    ```
-2. Open `C:\Users\musta\Documents\Projects\vsCodeExt\ProjectWelcome` in VS Code.
-3. Press **F5** to launch the Extension Development Host.
-4. Run **Meridian: Open Welcome Screen** from the Command Palette (`Ctrl+Shift+P`), or restart to see it auto-open on startup.
+2. Open this folder in VS Code and press **F5** to launch the Extension Development Host.
+3. Run **Meridian: Open Welcome Screen** from the Command Palette (`Ctrl+Shift+P`), or restart to see it auto-open on startup.
 
 ## Package as `.vsix`
 ```powershell

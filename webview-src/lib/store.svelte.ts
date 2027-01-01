@@ -1,7 +1,17 @@
-import { DEFAULT_STATE, PANEL_IDS, STORAGE_KEY, THEMES, isSamePath } from "./data";
+import {
+  DEFAULT_STATE,
+  LEGACY_DEMO_IDS,
+  PANEL_IDS,
+  STORAGE_KEY,
+  THEMES,
+  isSamePath,
+  pickColorForName,
+} from "./data";
 import type {
   ActiveWorkspace,
+  DiscoveredProject,
   HostMessage,
+  LocalCommit,
   MeridianConfig,
   PanelId,
   PanelSize,
@@ -35,9 +45,23 @@ function normalizeTheme(theme: unknown): ThemeMode {
 }
 
 function mergeState(parsed: Partial<PersistedState> | null | undefined): PersistedState {
-  const panels = Array.isArray(parsed?.panels)
+  let panels = Array.isArray(parsed?.panels)
     ? ([...new Set(parsed.panels)].filter((id) => PANEL_IDS.has(id)) as PanelId[])
     : [...DEFAULT_STATE.panels];
+
+  if (panels.length === 0) {
+    panels = [...DEFAULT_STATE.panels];
+  } else if (panels.includes("quickOpen") && panels[0] !== "quickOpen") {
+    panels = ["quickOpen", ...panels.filter((id) => id !== "quickOpen")];
+  }
+
+  const projects = Array.isArray(parsed?.projects)
+    ? parsed.projects.map((p) => ({
+        ...p,
+        pinned: Boolean(p?.pinned),
+        tasks: Array.isArray(p?.tasks) ? p.tasks : [],
+      }))
+    : [];
 
   return {
     ...structuredClone(DEFAULT_STATE),
@@ -47,9 +71,7 @@ function mergeState(parsed: Partial<PersistedState> | null | undefined): Persist
     panels,
     panelSizes:
       parsed?.panelSizes && typeof parsed.panelSizes === "object" ? { ...parsed.panelSizes } : {},
-    projects: Array.isArray(parsed?.projects)
-      ? parsed.projects.map((p) => ({ ...p, pinned: Boolean(p?.pinned) }))
-      : structuredClone(DEFAULT_STATE.projects),
+    projects,
   };
 }
 
@@ -71,14 +93,17 @@ export class WelcomeStore {
   coloredCards = $state<boolean>(DEFAULT_STATE.coloredCards);
   showIcons = $state<boolean>(DEFAULT_STATE.showIcons);
   projectsView = $state<ProjectsView>(DEFAULT_STATE.projectsView);
-  githubUsername = $state<string>(DEFAULT_STATE.githubUsername);
   showOnStartup = $state<boolean>(DEFAULT_STATE.showOnStartup);
   customizing = $state<boolean>(DEFAULT_STATE.customizing);
   selectedProjectId = $state<string | null>(DEFAULT_STATE.selectedProjectId);
   panels = $state<PanelId[]>([...DEFAULT_STATE.panels]);
   panelSizes = $state<Record<string, PanelSize>>({});
   notes = $state<string>(DEFAULT_STATE.notes);
-  projects = $state<Project[]>(structuredClone(DEFAULT_STATE.projects));
+  projects = $state<Project[]>([]);
+
+  // Live host-supplied data (not persisted inside state blob)
+  recentCommits = $state<LocalCommit[]>([]);
+  refreshing = $state<boolean>(false);
 
   // UI-only state fields
   activeNav = $state<string>("overview");
@@ -101,14 +126,18 @@ export class WelcomeStore {
   #toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Derived getters
-  selectedProject = $derived(
-    this.projects.find((p) => p.id === this.selectedProjectId) || this.projects[0] || null
-  );
-
   pinnedProjects = $derived(this.projects.filter((p) => Boolean(p.pinned)));
 
   sortedProjects = $derived(
-    [...this.projects].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
+    [...this.projects].sort((a, b) => {
+      const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+      if (pinDiff !== 0) return pinDiff;
+      return (b.lastOpened || 0) - (a.lastOpened || 0);
+    })
+  );
+
+  selectedProject = $derived(
+    this.projects.find((p) => p.id === this.selectedProjectId) || this.sortedProjects[0] || null
   );
 
   panelCount = $derived(this.panels.length);
@@ -119,7 +148,7 @@ export class WelcomeStore {
 
   openTasksCount = $derived(this.allTasks.length - this.completedTasksCount);
 
-  sprintPct = $derived(
+  taskCompletionPct = $derived(
     this.allTasks.length
       ? Math.min(100, Math.round((this.completedTasksCount / this.allTasks.length) * 100))
       : 0
@@ -139,7 +168,6 @@ export class WelcomeStore {
       coloredCards: this.coloredCards,
       showIcons: this.showIcons,
       projectsView: this.projectsView,
-      githubUsername: this.githubUsername,
       showOnStartup: this.showOnStartup,
       customizing: this.customizing,
       selectedProjectId: this.selectedProjectId,
@@ -156,7 +184,6 @@ export class WelcomeStore {
     this.coloredCards = Boolean(next.coloredCards);
     this.showIcons = Boolean(next.showIcons);
     this.projectsView = next.projectsView;
-    this.githubUsername = next.githubUsername;
     this.showOnStartup = Boolean(next.showOnStartup);
     this.customizing = Boolean(next.customizing);
     this.selectedProjectId = next.selectedProjectId;
@@ -164,6 +191,63 @@ export class WelcomeStore {
     this.panelSizes = next.panelSizes;
     this.notes = next.notes;
     this.projects = next.projects;
+  }
+
+  mergeDiscoveredProjects(discovered: DiscoveredProject[]): boolean {
+    if (!Array.isArray(discovered) || discovered.length === 0) return false;
+    let changed = false;
+
+    // Remove legacy empty-path placeholder demo projects once real repos are discovered
+    const beforeLen = this.projects.length;
+    const cleaned = this.projects.filter(
+      (p) => !(LEGACY_DEMO_IDS.has(p.id) && !String(p.path || "").trim())
+    );
+    if (cleaned.length !== beforeLen) {
+      this.projects = cleaned;
+      changed = true;
+    }
+
+    for (const item of discovered) {
+      if (!item.path) continue;
+      const existing = this.projects.find((p) => isSamePath(p.path, item.path));
+      if (existing) {
+        if (item.branch && existing.branch !== item.branch) {
+          existing.branch = item.branch;
+          changed = true;
+        }
+        if (item.iconDataUrl && !existing.iconDataUrl) {
+          existing.iconDataUrl = item.iconDataUrl;
+          changed = true;
+        }
+        if (item.lastOpened && item.lastOpened > (existing.lastOpened || 0)) {
+          existing.lastOpened = item.lastOpened;
+          changed = true;
+        }
+      } else {
+        this.projects.push({
+          id: `d-${pickIdHash(item.path)}`,
+          name: item.name,
+          path: item.path,
+          branch: item.branch || "",
+          status: "Active",
+          color: pickColorForName(item.name),
+          icon: null,
+          iconDataUrl: item.iconDataUrl || null,
+          pinned: false,
+          lastOpened: item.lastOpened || 0,
+          source: "discovered",
+          tasks: [],
+        });
+        changed = true;
+      }
+    }
+
+    if (!this.selectedProjectId || !this.projects.some((p) => p.id === this.selectedProjectId)) {
+      this.selectedProjectId = this.sortedProjects[0]?.id || null;
+      changed = true;
+    }
+
+    return changed;
   }
 
   hasPendingSave(): boolean {
@@ -287,7 +371,6 @@ export class WelcomeStore {
     if (typeof config.coloredCards === "boolean") this.coloredCards = config.coloredCards;
     if (typeof config.showProjectIcons === "boolean") this.showIcons = config.showProjectIcons;
     if (config.projectsView) this.projectsView = config.projectsView;
-    if (config.githubUsername) this.githubUsername = config.githubUsername;
     this.applyTheme(this.theme, false);
     this.applyVisualFlags();
   }
@@ -298,6 +381,15 @@ export class WelcomeStore {
     this.customizing = false;
     this.saveState();
     this.showToast("Layout reset");
+  }
+
+  refreshDiscovery(): void {
+    if (!vscode) {
+      this.showToast("Repo scanning runs inside VS Code");
+      return;
+    }
+    this.refreshing = true;
+    vscode.postMessage({ type: "refreshDiscovery" });
   }
 
   selectProject(id: string): void {
@@ -316,6 +408,7 @@ export class WelcomeStore {
   openProject(project: Project | null | undefined, newWindow = false): void {
     if (!project) return;
     this.selectedProjectId = project.id;
+    project.lastOpened = Date.now();
     this.saveState();
     const targetPath = String(project.path || "").trim();
     if (!targetPath) {
@@ -338,6 +431,8 @@ export class WelcomeStore {
       icon: null,
       iconDataUrl: this.activeWorkspace.iconDataUrl || null,
       pinned: true,
+      lastOpened: Date.now(),
+      source: "manual",
       tasks: [],
     });
     this.selectedProjectId = id;
@@ -373,6 +468,7 @@ export class WelcomeStore {
         target.branch = projBranch;
         target.color = projColor;
         target.iconDataUrl = this.pendingPickedIcon;
+        target.source = "manual";
       }
       this.pendingPickedIcon = null;
       this.pendingPickedProject = null;
@@ -394,7 +490,9 @@ export class WelcomeStore {
       icon: null,
       iconDataUrl: this.pendingPickedIcon,
       pinned: false,
-      tasks: [{ id: `t-${Date.now()}`, title: "Plan initial milestone", tag: "setup", done: false }],
+      lastOpened: Date.now(),
+      source: "manual",
+      tasks: [],
     });
     this.pendingPickedIcon = null;
     this.pendingPickedProject = null;
@@ -406,6 +504,9 @@ export class WelcomeStore {
     this.projectDialogOpen = false;
     this.saveState();
     this.showToast(`Added ${trimmedName}`);
+    if (vscode && projPath) {
+      vscode.postMessage({ type: "refreshDiscovery" });
+    }
     return true;
   }
 
@@ -414,7 +515,7 @@ export class WelcomeStore {
     if (!target) return;
     this.projects = this.projects.filter((p) => p.id !== id);
     if (this.selectedProjectId === id) {
-      this.selectedProjectId = this.projects[0]?.id || null;
+      this.selectedProjectId = this.sortedProjects[0]?.id || null;
     }
     this.saveState();
     this.showToast(`Removed ${target.name}`);
@@ -448,9 +549,13 @@ export class WelcomeStore {
 
   togglePanel(id: PanelId): void {
     if (!PANEL_IDS.has(id)) return;
-    this.panels = this.panels.includes(id)
-      ? this.panels.filter((p) => p !== id)
-      : [...this.panels, id];
+    if (this.panels.includes(id)) {
+      this.panels = this.panels.filter((p) => p !== id);
+    } else if (id === "quickOpen") {
+      this.panels = ["quickOpen", ...this.panels];
+    } else {
+      this.panels = [...this.panels, id];
+    }
     this.saveState();
   }
 
@@ -558,7 +663,20 @@ export class WelcomeStore {
       }
       this.activeWorkspace = msg.activeWorkspace || null;
       this.applyConfig(msg.config);
+      this.recentCommits = Array.isArray(msg.recentCommits) ? msg.recentCommits : [];
+      const changed = this.mergeDiscoveredProjects(msg.discoveredProjects || []);
+      if (changed) this.saveState();
       this.hasReceivedInit = true;
+      this.refreshing = false;
+    } else if (msg.type === "discoveryUpdated") {
+      this.activeWorkspace = msg.activeWorkspace || null;
+      this.recentCommits = Array.isArray(msg.recentCommits) ? msg.recentCommits : [];
+      const changed = this.mergeDiscoveredProjects(msg.discoveredProjects || []);
+      if (changed) this.saveState();
+      if (this.refreshing) {
+        this.refreshing = false;
+        this.showToast(`Synced ${this.projects.length} repos`);
+      }
     } else if (msg.type === "configUpdated") {
       this.applyConfig(msg.config);
     } else if (msg.type === "openNewProject") {
@@ -598,6 +716,16 @@ export class WelcomeStore {
       this.hasReceivedInit = true;
     }
   }
+}
+
+function pickIdHash(input: string): string {
+  let h = 2166136261;
+  const s = input.toLowerCase();
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
 }
 
 export const store = new WelcomeStore();

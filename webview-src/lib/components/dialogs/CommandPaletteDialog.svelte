@@ -49,6 +49,7 @@
     { id: 'theme:split', label: 'Theme: Split Editorial', group: 'theme', run: () => store.applyTheme('split') },
     { id: 'theme:obsidian', label: 'Theme: Obsidian Mono', group: 'theme', run: () => store.applyTheme('obsidian') },
     { id: 'projects:add', label: 'Add project…', group: 'projects', run: () => store.openProjectDialog(null) },
+    { id: 'projects:sync', label: 'Rescan local repos and commits', group: 'projects', run: () => store.refreshDiscovery() },
     { id: 'vscode:palette', label: 'VS Code Command Palette', group: 'vscode', run: () => store.sendAction('openCommandPalette') },
     { id: 'vscode:settings', label: 'Open Meridian Settings', group: 'vscode', run: () => store.sendAction('openSettings') },
     ...store.sortedProjects.map((p) => ({

@@ -7,6 +7,7 @@
     LayoutGrid,
     Pin,
     Plus,
+    RefreshCw,
     Search,
     X,
     Zap,
@@ -74,7 +75,7 @@
   <div>
     <h2 class="panel__title">Quick open</h2>
     <p class="panel__sub tabular">
-      {pinnedTotal} pinned · {store.projects.length} {store.projects.length === 1 ? 'project' : 'projects'}
+      {pinnedTotal} pinned · {store.projects.length} {store.projects.length === 1 ? 'repo' : 'repos'}
     </p>
   </div>
   <div class="qo-head__actions">
@@ -102,6 +103,15 @@
     </div>
     <button
       type="button"
+      class="icon-ctrl"
+      title="Rescan local repos"
+      aria-label="Rescan local repos"
+      onclick={() => store.refreshDiscovery()}
+    >
+      <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
+    </button>
+    <button
+      type="button"
       class="btn btn--primary btn--sm"
       onclick={() => store.openProjectDialog(null)}
     >
@@ -114,6 +124,7 @@
 
 {#snippet projectCard(p: Project)}
   {const isCurrentWs = $derived(Boolean(store.activeWorkspace && isSamePath(p.path, store.activeWorkspace.path)))}
+  {const openCount = $derived((p.tasks || []).filter((t) => !t.done).length)}
   {const dotCls = $derived(p.status === 'Active' ? 'status-dot--active' : p.status === 'Review' ? 'status-dot--review' : 'status-dot--paused')}
   {const hasImgIcon = $derived(typeof p.iconDataUrl === 'string' && p.iconDataUrl.startsWith('data:image/'))}
   {const IconComp = $derived(p.icon ? ICON_MAP[p.icon] || null : null)}
@@ -140,7 +151,9 @@
           <span class="qo-card__name">
             <span class={['status-dot', dotCls]}></span>{p.name}{#if isCurrentWs}<span class="proj-ws-tag">active</span>{/if}
           </span>
-          <span class="qo-card__sub">{shortPath(p)}</span>
+          <span class="qo-card__sub">
+            {p.branch ? `${p.branch} · ` : ''}{openCount > 0 ? `${openCount} open` : shortPath(p)}
+          </span>
         </span>
       </button>
 
@@ -182,11 +195,17 @@
 <div class="qo-body">
   {#if store.projects.length === 0}
     <div class="qo-empty">
-      <p>No projects yet.</p>
-      <button type="button" class="btn btn--primary btn--sm" onclick={() => store.openProjectDialog(null)}>
-        <Plus size={12} strokeWidth={2.2} aria-hidden="true" />
-        <span>Add project</span>
-      </button>
+      <p>No local repositories found yet. Add a folder or configure <code>meridian.scanFolders</code> in Settings.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+        <button type="button" class="btn btn--subtle btn--sm" onclick={() => store.refreshDiscovery()}>
+          <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
+          <span>Scan folders</span>
+        </button>
+        <button type="button" class="btn btn--primary btn--sm" onclick={() => store.openProjectDialog(null)}>
+          <Plus size={12} strokeWidth={2.2} aria-hidden="true" />
+          <span>Add project</span>
+        </button>
+      </div>
     </div>
   {:else if filteredProjects.length === 0}
     <p class="qo-empty-text">No projects match “{query.trim()}”.</p>
