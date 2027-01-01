@@ -144,10 +144,22 @@ function buildContributions() {
 
 const GH = buildContributions();
 let pendingPickedIcon = null;
+let activeWorkspace = null;
 let state;
 let toastTimer = null;
 
+function normPath(p) {
+  return String(p || "").trim().replace(/[\\/]+$/, "").toLowerCase();
+}
+
+function isSamePath(a, b) {
+  const na = normPath(a);
+  const nb = normPath(b);
+  return Boolean(na && nb && na === nb);
+}
+
 function loadLocalState() {
+  if (vscode) return structuredClone(DEFAULT_STATE);
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_STATE);
@@ -174,7 +186,7 @@ function mergeState(parsed) {
     customizing: false,
     panels,
     panelSizes: parsed?.panelSizes && typeof parsed.panelSizes === "object" ? { ...parsed.panelSizes } : {},
-    projects: Array.isArray(parsed?.projects) && parsed.projects.length ? parsed.projects : structuredClone(DEFAULT_STATE.projects),
+    projects: Array.isArray(parsed?.projects) ? parsed.projects : structuredClone(DEFAULT_STATE.projects),
   };
 }
 
@@ -197,7 +209,9 @@ function resetLayout() {
 state = loadLocalState();
 
 function saveState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+  if (!vscode) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+  }
   vscode?.postMessage({ type: "saveState", state });
 }
 
@@ -219,7 +233,38 @@ function showToast(msg) {
 }
 
 function getSelectedProject() {
-  return state.projects.find((p) => p.id === state.selectedProjectId) || state.projects[0];
+  return state.projects.find((p) => p.id === state.selectedProjectId) || state.projects[0] || null;
+}
+
+function applyConfig(config) {
+  if (!config) return;
+  state.showOnStartup = config.showOnStartup;
+  state.theme = THEMES.includes(config.theme) ? config.theme : state.theme;
+  state.hueBg = config.hueBackground;
+  state.coloredCards = config.coloredCards;
+  state.showIcons = config.showProjectIcons;
+  state.projectsView = config.projectsView || state.projectsView;
+  state.githubUsername = config.githubUsername || state.githubUsername;
+  applyTheme(state.theme, false);
+  applyVisualFlags(false);
+}
+
+function openProjectDialog(project = null) {
+  const dialog = document.getElementById("newProjectDialog");
+  const form = document.getElementById("newProjectForm");
+  if (!dialog || !form) return;
+  form.reset();
+  pendingPickedIcon = project ? project.iconDataUrl || null : null;
+  document.getElementById("editProjId").value = project ? project.id : "";
+  document.getElementById("newProjTitle").textContent = project ? "Edit project" : "Add project";
+  document.getElementById("newProjSubmit").textContent = project ? "Save changes" : "Add project";
+  if (project) {
+    document.getElementById("newProjName").value = project.name || "";
+    document.getElementById("newProjPath").value = project.path || "";
+    document.getElementById("newProjBranch").value = project.branch || "";
+    document.getElementById("newProjColor").value = project.color || "blue";
+  }
+  dialog.showModal();
 }
 
 function applyTheme(theme, persist = true) {
@@ -283,20 +328,27 @@ function renderPanel(def, idx) {
 
   if (def.id === "projects") {
     const isCards = state.projectsView === "cards";
+    const activeAlreadyPinned = activeWorkspace && state.projects.some((p) => isSamePath(p.path, activeWorkspace.path));
+    const pinBtn = activeWorkspace && !activeAlreadyPinned
+      ? `<button type="button" class="btn btn--subtle btn--sm" data-pin-workspace title="Pin ${escHtml(activeWorkspace.name)}">Pin workspace</button>`
+      : "";
     const rows = state.projects.map((p) => {
       const sel = p.id === state.selectedProjectId;
+      const isCurrentWs = activeWorkspace && isSamePath(p.path, activeWorkspace.path);
       const dotCls = p.status === "Active" ? "status-dot--active" : p.status === "Review" ? "status-dot--review" : "status-dot--paused";
-      const open = p.tasks.filter((t) => !t.done).length;
+      const open = (p.tasks || []).filter((t) => !t.done).length;
+      const branchLabel = p.branch ? `${escHtml(p.branch)} · ` : "";
+      const wsTag = isCurrentWs ? `<span class="proj-ws-tag">active</span>` : "";
       const colorAttr = p.color ? `data-proj-color="${escHtml(p.color)}"` : "";
 
       if (isCards) {
         return `
-          <button type="button" class="proj-row ${sel ? "is-selected" : ""}" data-select-project="${p.id}" ${colorAttr}>
+          <button type="button" class="proj-row ${sel ? "is-selected" : ""} ${isCurrentWs ? "is-active-workspace" : ""}" data-select-project="${p.id}" ${colorAttr}>
             <span class="proj-main">
               ${renderProjectIcon(p, true)}
               <span style="min-width:0;flex:1;">
-                <span class="proj-name"><span class="status-dot ${dotCls}"></span>${escHtml(p.name)}</span>
-                <span class="proj-branch">${escHtml(p.branch)} · ${open} open</span>
+                <span class="proj-name"><span class="status-dot ${dotCls}"></span>${escHtml(p.name)}${wsTag}</span>
+                <span class="proj-branch">${branchLabel}${open} open</span>
               </span>
             </span>
             <span class="proj-card-foot">
@@ -307,12 +359,12 @@ function renderPanel(def, idx) {
       }
 
       return `
-        <button type="button" class="proj-row ${sel ? "is-selected" : ""}" data-select-project="${p.id}" ${colorAttr}>
+        <button type="button" class="proj-row ${sel ? "is-selected" : ""} ${isCurrentWs ? "is-active-workspace" : ""}" data-select-project="${p.id}" ${colorAttr}>
           <span class="proj-main">
             ${renderProjectIcon(p, false)}
             <span style="min-width:0;">
-              <span class="proj-name"><span class="status-dot ${dotCls}"></span>${escHtml(p.name)}</span>
-              <span class="proj-branch">${escHtml(p.branch)} · ${open} open</span>
+              <span class="proj-name"><span class="status-dot ${dotCls}"></span>${escHtml(p.name)}${wsTag}</span>
+              <span class="proj-branch">${branchLabel}${open} open</span>
             </span>
           </span>
           <span class="bar"><span style="width:${projectProgress(p)}%"></span></span>
@@ -323,9 +375,10 @@ function renderPanel(def, idx) {
       <div class="panel__head">
         <div>
           <h2 class="panel__title">Projects</h2>
-          <p class="panel__sub">${state.projects.length} tracked repositories</p>
+          <p class="panel__sub">${state.projects.length} tracked ${state.projects.length === 1 ? "repository" : "repositories"}</p>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
+          ${pinBtn}
           <div class="view-seg" role="group" aria-label="Projects view">
             <button type="button" class="${!isCards ? "is-active" : ""}" data-set-proj-view="list">List</button>
             <button type="button" class="${isCards ? "is-active" : ""}" data-set-proj-view="cards">Cards</button>
@@ -333,28 +386,47 @@ function renderPanel(def, idx) {
           ${tools}
         </div>
       </div>
-      <div class="proj-list ${isCards ? "is-cards" : ""}">${rows}</div>`;
+      <div class="proj-list ${isCards ? "is-cards" : ""}">${rows || `<p class="panel__sub">No projects yet. Add one to get started.</p>`}</div>`;
   }
 
   if (def.id === "tasks") {
     const p = getSelectedProject();
+    if (!p) {
+      return `
+        <div class="panel__head">
+          <div>
+            <h2 class="panel__title">Workspace tasks</h2>
+            <p class="panel__sub">No project selected</p>
+          </div>
+          ${tools}
+        </div>
+        <p class="panel__sub">Add a project to start tracking tasks.</p>`;
+    }
     const done = p.tasks.filter((t) => t.done).length;
+    const subParts = [];
+    if (p.branch) subParts.push(`<span class="mono">${escHtml(p.branch)}</span>`);
+    subParts.push(`${done}/${p.tasks.length} done`);
     const rows = p.tasks.map((t) => `
       <div class="task-row">
         <div class="task-row__left">
           <button type="button" class="chk ${t.done ? "is-done" : ""}" data-toggle-task="${t.id}" aria-pressed="${t.done}">${t.done ? "✓" : ""}</button>
           <span class="task-text ${t.done ? "is-done" : ""}">${escHtml(t.title)}</span>
         </div>
-        <span class="pill mono">${escHtml(t.tag)}</span>
+        <div class="task-row__right">
+          <span class="pill mono">${escHtml(t.tag)}</span>
+          <button type="button" class="icon-ctrl icon-ctrl--del task-del" data-delete-task="${t.id}" title="Delete task" aria-label="Delete task">×</button>
+        </div>
       </div>`).join("");
     return `
       <div class="panel__head">
         <div>
           <h2 class="panel__title">${escHtml(p.name)}</h2>
-          <p class="panel__sub"><span class="mono">${escHtml(p.branch)}</span> · ${done}/${p.tasks.length} done</p>
+          <p class="panel__sub">${subParts.join(" · ")}</p>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
           <button type="button" class="btn btn--subtle btn--sm" data-open-folder="${escHtml(p.path || "")}">Open</button>
+          <button type="button" class="icon-ctrl" data-edit-project="${p.id}" title="Edit project" aria-label="Edit project">✎</button>
+          <button type="button" class="icon-ctrl icon-ctrl--del" data-delete-project="${p.id}" title="Delete project" aria-label="Delete project">×</button>
           ${tools}
         </div>
       </div>
@@ -584,6 +656,7 @@ function renderGrid() {
     const val = input?.value.trim();
     if (!val) return;
     const p = getSelectedProject();
+    if (!p) return;
     p.tasks.unshift({ id: `t-${Date.now()}`, title: val, tag: "task", done: false });
     saveState();
     renderGrid();
@@ -663,7 +736,7 @@ function getCommands() {
     { label: "Theme: Graphite", group: "theme", run: () => applyTheme("graphite") },
     { label: "Theme: Daylight", group: "theme", run: () => applyTheme("daylight") },
     { label: "Theme: Nord", group: "theme", run: () => applyTheme("nord") },
-    { label: "Add project…", group: "projects", run: () => document.getElementById("newProjectDialog")?.showModal() },
+    { label: "Add project…", group: "projects", run: () => openProjectDialog(null) },
     { label: "VS Code Command Palette", group: "vscode", run: () => vscode?.postMessage({ type: "openCommandPalette" }) },
     { label: "Open Meridian Settings", group: "vscode", run: () => vscode?.postMessage({ type: "openSettings" }) },
     ...state.projects.map((p) => ({
@@ -748,8 +821,7 @@ function bindEvents() {
   });
 
   document.getElementById("btnNewProject")?.addEventListener("click", () => {
-    pendingPickedIcon = null;
-    document.getElementById("newProjectDialog")?.showModal();
+    openProjectDialog(null);
   });
   document.getElementById("btnPickLocalFolder")?.addEventListener("click", () => {
     if (vscode) {
@@ -761,16 +833,39 @@ function bindEvents() {
   document.getElementById("newProjectForm")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const editId = String(fd.get("editId") || "").trim();
     const name = String(fd.get("name") || "").trim();
     if (!name) return;
+    const projPath = String(fd.get("path") || "").trim();
+    const branch = String(fd.get("branch") || "").trim();
+    const color = String(fd.get("color") || "blue");
+
+    if (editId) {
+      const target = state.projects.find((p) => p.id === editId);
+      if (target) {
+        target.name = name;
+        target.path = projPath;
+        target.branch = branch;
+        target.color = color;
+        target.iconDataUrl = pendingPickedIcon;
+      }
+      pendingPickedIcon = null;
+      saveState();
+      renderGrid();
+      e.target.reset();
+      document.getElementById("newProjectDialog")?.close();
+      showToast(`Updated ${name}`);
+      return;
+    }
+
     const id = `p-${Date.now()}`;
     state.projects.unshift({
       id,
       name,
-      path: String(fd.get("path") || "").trim(),
-      branch: String(fd.get("branch") || "main").trim() || "main",
+      path: projPath,
+      branch,
       status: "Active",
-      color: String(fd.get("color") || "blue"),
+      color,
       icon: null,
       iconDataUrl: pendingPickedIcon,
       tasks: [{ id: `t-${Date.now()}`, title: "Plan initial milestone", tag: "setup", done: false }],
@@ -843,10 +938,64 @@ function bindEvents() {
     const sel = e.target.closest("[data-select-project]");
     if (sel) { state.selectedProjectId = sel.dataset.selectProject; saveState(); renderGrid(); return; }
 
+    const pinWsBtn = e.target.closest("[data-pin-workspace]");
+    if (pinWsBtn && activeWorkspace) {
+      const id = `p-${Date.now()}`;
+      state.projects.unshift({
+        id,
+        name: activeWorkspace.name,
+        path: activeWorkspace.path,
+        branch: activeWorkspace.branch || "",
+        status: "Active",
+        color: "emerald",
+        icon: null,
+        iconDataUrl: activeWorkspace.iconDataUrl || null,
+        tasks: [],
+      });
+      state.selectedProjectId = id;
+      saveState();
+      renderGrid();
+      showToast(`Pinned ${activeWorkspace.name}`);
+      return;
+    }
+
+    const editProjBtn = e.target.closest("[data-edit-project]");
+    if (editProjBtn) {
+      const proj = state.projects.find((p) => p.id === editProjBtn.dataset.editProject);
+      if (proj) openProjectDialog(proj);
+      return;
+    }
+
+    const delProjBtn = e.target.closest("[data-delete-project]");
+    if (delProjBtn) {
+      const id = delProjBtn.dataset.deleteProject;
+      const target = state.projects.find((p) => p.id === id);
+      if (!target) return;
+      state.projects = state.projects.filter((p) => p.id !== id);
+      if (state.selectedProjectId === id) {
+        state.selectedProjectId = state.projects[0]?.id || null;
+      }
+      saveState();
+      renderGrid();
+      showToast(`Removed ${target.name}`);
+      return;
+    }
+
+    const delTaskBtn = e.target.closest("[data-delete-task]");
+    if (delTaskBtn) {
+      const p = getSelectedProject();
+      if (p) {
+        p.tasks = p.tasks.filter((item) => item.id !== delTaskBtn.dataset.deleteTask);
+        saveState();
+        renderGrid();
+      }
+      return;
+    }
+
     const tBtn = e.target.closest("[data-toggle-task]");
     if (tBtn) {
       const p = getSelectedProject();
-      const t = p.tasks.find((item) => item.id === tBtn.dataset.toggleTask);
+      const t = p?.tasks.find((item) => item.id === tBtn.dataset.toggleTask);
       if (t) { t.done = !t.done; saveState(); renderGrid(); }
       return;
     }
@@ -905,22 +1054,15 @@ function bindEvents() {
       const keepCustomizing = hasReceivedInit && state.customizing;
       if (msg.state) state = mergeState(msg.state);
       state.customizing = keepCustomizing;
-      if (msg.config) {
-        state.showOnStartup = msg.config.showOnStartup;
-        state.theme = THEMES.includes(msg.config.theme) ? msg.config.theme : state.theme;
-        state.hueBg = msg.config.hueBackground;
-        state.coloredCards = msg.config.coloredCards;
-        state.showIcons = msg.config.showProjectIcons;
-        state.projectsView = msg.config.projectsView || state.projectsView;
-        state.githubUsername = msg.config.githubUsername || state.githubUsername;
-      }
-      applyTheme(state.theme, false);
-      applyVisualFlags(false);
+      activeWorkspace = msg.activeWorkspace || null;
+      applyConfig(msg.config);
       hasReceivedInit = true;
       renderGrid();
+    } else if (msg.type === "configUpdated") {
+      applyConfig(msg.config);
+      renderGrid();
     } else if (msg.type === "openNewProject") {
-      pendingPickedIcon = null;
-      document.getElementById("newProjectDialog")?.showModal();
+      openProjectDialog(null);
     } else if (msg.type === "openAddPanel") {
       renderLibrary();
       document.getElementById("panelLibraryDialog")?.showModal();
@@ -932,7 +1074,7 @@ function bindEvents() {
       const branchEl = document.getElementById("newProjBranch");
       if (nameEl) nameEl.value = msg.project.name || "";
       if (pathEl) pathEl.value = msg.project.path || "";
-      if (branchEl) branchEl.value = msg.project.branch || "main";
+      if (branchEl) branchEl.value = msg.project.branch || "";
       pendingPickedIcon = msg.project.iconDataUrl || null;
       if (pendingPickedIcon) showToast("Detected project icon from folder");
     }

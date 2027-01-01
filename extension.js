@@ -8,6 +8,45 @@ const STATE_KEY = "meridian.welcome.state.v1";
 
 /** @type {vscode.WebviewPanel | undefined} */
 let activePanel;
+let webviewReady = false;
+/** @type {string | null} */
+let pendingAction = null;
+
+const ALLOWED_SETTINGS = {
+  showOnStartup: (v) => typeof v === "boolean",
+  theme: (v) => v === "skillway" || v === "graphite" || v === "daylight" || v === "nord",
+  hueBackground: (v) => typeof v === "boolean",
+  coloredCards: (v) => typeof v === "boolean",
+  showProjectIcons: (v) => typeof v === "boolean",
+  projectsView: (v) => v === "list" || v === "cards",
+};
+
+function getMeridianConfig() {
+  const config = vscode.workspace.getConfiguration("meridian");
+  return {
+    showOnStartup: config.get("showOnStartup", true),
+    theme: config.get("theme", "skillway"),
+    hueBackground: config.get("hueBackground", true),
+    coloredCards: config.get("coloredCards", false),
+    showProjectIcons: config.get("showProjectIcons", true),
+    projectsView: config.get("projectsView", "cards"),
+    githubUsername: config.get("githubUsername", "alex-dev"),
+  };
+}
+
+/**
+ * @param {vscode.ExtensionContext} context
+ * @param {string} action
+ */
+function openPanelWithAction(context, action) {
+  if (activePanel && webviewReady) {
+    activePanel.reveal(vscode.ViewColumn.One);
+    activePanel.webview.postMessage({ type: action });
+    return;
+  }
+  pendingAction = action;
+  showWelcomePanel(context);
+}
 
 /**
  * @param {vscode.ExtensionContext} context
@@ -18,16 +57,14 @@ function activate(context) {
       showWelcomePanel(context);
     }),
     vscode.commands.registerCommand("meridian.newProject", () => {
-      showWelcomePanel(context);
-      activePanel?.webview.postMessage({ type: "openNewProject" });
+      openPanelWithAction(context, "openNewProject");
     }),
     vscode.commands.registerCommand("meridian.addPanel", () => {
-      showWelcomePanel(context);
-      activePanel?.webview.postMessage({ type: "openAddPanel" });
+      openPanelWithAction(context, "openAddPanel");
     }),
     vscode.commands.registerCommand("meridian.resetLayout", async () => {
       // Only reset layout keys; keep the user's projects, tasks, notes and appearance.
-      if (activePanel) {
+      if (activePanel && webviewReady) {
         activePanel.webview.postMessage({ type: "resetLayout" });
       } else {
         const saved = context.globalState.get(STATE_KEY);
@@ -35,8 +72,16 @@ function activate(context) {
           const { panels, panelSizes, customizing, ...rest } = saved;
           await context.globalState.update(STATE_KEY, rest);
         }
+        vscode.window.showInformationMessage("Meridian welcome layout reset.");
       }
-      vscode.window.showInformationMessage("Meridian welcome layout reset.");
+    }),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("meridian") && activePanel && webviewReady) {
+        activePanel.webview.postMessage({
+          type: "configUpdated",
+          config: getMeridianConfig(),
+        });
+      }
     })
   );
 
@@ -60,10 +105,16 @@ function activate(context) {
 function showWelcomePanel(context) {
   if (activePanel) {
     activePanel.reveal(vscode.ViewColumn.One);
-    sendInitState(context, activePanel.webview);
+    if (webviewReady) {
+      activePanel.webview.postMessage({
+        type: "configUpdated",
+        config: getMeridianConfig(),
+      });
+    }
     return;
   }
 
+  webviewReady = false;
   const mediaRoot = vscode.Uri.file(path.join(context.extensionPath, "media"));
 
   activePanel = vscode.window.createWebviewPanel(
@@ -93,6 +144,8 @@ function showWelcomePanel(context) {
 
   activePanel.onDidDispose(() => {
     activePanel = undefined;
+    webviewReady = false;
+    pendingAction = null;
   });
 }
 
@@ -106,23 +159,24 @@ async function handleMessage(context, msg) {
 
   switch (msg.type) {
     case "ready": {
+      webviewReady = true;
       sendInitState(context, activePanel.webview);
+      if (pendingAction) {
+        const action = pendingAction;
+        pendingAction = null;
+        activePanel?.webview.postMessage({ type: action });
+      }
       break;
     }
     case "saveState": {
-      await context.globalState.update(STATE_KEY, msg.state);
+      if (msg.state && typeof msg.state === "object" && !Array.isArray(msg.state)) {
+        await context.globalState.update(STATE_KEY, msg.state);
+      }
       break;
     }
     case "updateSetting": {
-      const allowed = new Set([
-        "showOnStartup",
-        "theme",
-        "hueBackground",
-        "coloredCards",
-        "showProjectIcons",
-        "projectsView",
-      ]);
-      if (allowed.has(msg.key)) {
+      const validate = ALLOWED_SETTINGS[msg.key];
+      if (validate && validate(msg.value)) {
         await config.update(msg.key, msg.value, vscode.ConfigurationTarget.Global);
       }
       break;
@@ -190,27 +244,19 @@ async function handleMessage(context, msg) {
  * @param {vscode.Webview} webview
  */
 function sendInitState(context, webview) {
-  const config = vscode.workspace.getConfiguration("meridian");
   const savedState = context.globalState.get(STATE_KEY) || null;
   const activeFolder = vscode.workspace.workspaceFolders?.[0];
 
   webview.postMessage({
     type: "init",
     state: savedState,
-    config: {
-      showOnStartup: config.get("showOnStartup", true),
-      theme: config.get("theme", "skillway"),
-      hueBackground: config.get("hueBackground", true),
-      coloredCards: config.get("coloredCards", false),
-      showProjectIcons: config.get("showProjectIcons", true),
-      projectsView: config.get("projectsView", "cards"),
-      githubUsername: config.get("githubUsername", "alex-dev"),
-    },
+    config: getMeridianConfig(),
     activeWorkspace: activeFolder
       ? {
           name: activeFolder.name,
           path: activeFolder.uri.fsPath,
           branch: detectGitBranch(activeFolder.uri.fsPath),
+          iconDataUrl: detectProjectIconDataUrl(activeFolder.uri.fsPath),
         }
       : null,
   });
@@ -226,13 +272,22 @@ function resolveUserPath(p) {
 
 function detectGitBranch(folderPath) {
   try {
-    const headFile = path.join(folderPath, ".git", "HEAD");
-    if (!fs.existsSync(headFile)) return "main";
+    const dotGit = path.join(folderPath, ".git");
+    if (!fs.existsSync(dotGit)) return "";
+    let gitDir = dotGit;
+    if (fs.statSync(dotGit).isFile()) {
+      const content = fs.readFileSync(dotGit, "utf8").trim();
+      const m = content.match(/^gitdir:\s*(.+)$/);
+      if (!m) return "";
+      gitDir = path.resolve(folderPath, m[1].trim());
+    }
+    const headFile = path.join(gitDir, "HEAD");
+    if (!fs.existsSync(headFile)) return "";
     const head = fs.readFileSync(headFile, "utf8").trim();
     const match = head.match(/^ref:\s+refs\/heads\/(.+)$/);
-    return match ? match[1] : head.slice(0, 7) || "main";
+    return match ? match[1] : head.slice(0, 7) || "";
   } catch {
-    return "main";
+    return "";
   }
 }
 
@@ -284,7 +339,7 @@ function getWebviewHtml(context, webview) {
     `default-src 'none'`,
     `img-src ${webview.cspSource} data:`,
     `style-src ${webview.cspSource} 'unsafe-inline'`,
-    `font-src ${webview.cspSource} https://fonts.gstatic.com`,
+    `font-src ${webview.cspSource}`,
     `script-src 'nonce-${nonce}'`,
   ].join("; ");
 
@@ -301,6 +356,8 @@ function getWebviewHtml(context, webview) {
 
 function deactivate() {
   activePanel = undefined;
+  webviewReady = false;
+  pendingAction = null;
 }
 
 module.exports = { activate, deactivate };

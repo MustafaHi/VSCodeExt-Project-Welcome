@@ -124,7 +124,7 @@
           </label>
           <div class="foot__meta">
             <span><kbd>Ctrl+K</kbd> Commands</span>
-            <span id="statusTheme">Graphite</span>
+            <span id="statusTheme">Skillway</span>
             <span id="panelCountLabel">6 panels</span>
           </div>
         </footer>
@@ -155,13 +155,14 @@
       <div class="palette-list" id="paletteList" role="listbox"></div>
     </dialog>
 
-    <!-- Dialog: Add Project -->
+    <!-- Dialog: Add / Edit Project -->
     <dialog class="dialog dialog--form" id="newProjectDialog" aria-labelledby="newProjTitle">
       <form id="newProjectForm">
         <div class="dialog__head dialog__head--plain">
           <h2 id="newProjTitle">Add project</h2>
           <button type="button" class="esc" data-close-dialog>Esc</button>
         </div>
+        <input type="hidden" name="editId" id="editProjId" value="" />
         <div style="margin-bottom: 12px;">
           <button type="button" class="btn btn--subtle btn--sm" id="btnPickLocalFolder">Browse local folder…</button>
         </div>
@@ -176,11 +177,11 @@
         <div class="field-row">
           <label class="field">
             <span>Branch</span>
-            <input type="text" name="branch" id="newProjBranch" value="main" />
+            <input type="text" name="branch" id="newProjBranch" placeholder="main" />
           </label>
           <label class="field">
             <span>Color</span>
-            <select name="color">
+            <select name="color" id="newProjColor">
               <option value="blue">Blue</option>
               <option value="emerald">Emerald</option>
               <option value="indigo">Indigo</option>
@@ -190,7 +191,7 @@
         </div>
         <div class="dialog__actions">
           <button type="button" class="btn btn--subtle" data-close-dialog>Cancel</button>
-          <button type="submit" class="btn btn--primary">Add project</button>
+          <button type="submit" class="btn btn--primary" id="newProjSubmit">Add project</button>
         </div>
       </form>
     </dialog>

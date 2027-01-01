@@ -1414,6 +1414,26 @@ kbd {
 .field-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+/* ---------- Task / Project Inline Actions & Active Workspace ---------- */
+.task-row__right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.task-del {
+  opacity: 0;
+  transition: opacity var(--t), color var(--t), background var(--t);
+}
+.task-row:hover .task-del,
+.task-row:focus-within .task-del {
+  opacity: 1;
+}
+.proj-row.is-active-workspace {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.proj-ws-tag {
+  font-size: 9.5px;
+  font-family: var(--font-mono);
+  color: var(--ok);
+  margin-left: 6px;
+}
+
 /* ---------- Press & Motion Polish (Animate UI + Apple Design) ---------- */
 .bar-btn:active,
 .seg__btn:active,
