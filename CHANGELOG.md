@@ -2,6 +2,15 @@
 
 All notable changes to **Meridian — Project Welcome** are documented in this file.
 
+## [1.0.1] - 2027-01-01
+
+### Changed
+- **Instant startup priority**: Switched `activationEvents` to `["*"]` and removed the `300ms` startup delay so Meridian opens immediately when VS Code launches.
+- **Non-blocking first paint**: `sendInitState()` renders cached state and active workspace immediately, then runs repo scanning and `.git/logs/HEAD` commit parsing asynchronously in the background.
+- **Instant tab switching**: Enabled `retainContextWhenHidden: true` on the Welcome webview panel.
+- **Focused Quick Open & Projects lists**: Both lists now display recently opened workspaces and manually added projects (sorted most recent first); Quick Open still searches all discovered repos on disk when filtering.
+- **UI polish**: Refined selected project highlight on **Split Editorial**, hid pin buttons until hover/focus, and updated `README.md` with the WebP preview banner (`media/preview.webp`).
+
 ## [0.1.0] - 2027-01-01
 
 ### Added

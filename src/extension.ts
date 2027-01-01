@@ -163,11 +163,9 @@ export function activate(context: vscode.ExtensionContext): void {
   const hasWorkspace = (vscode.workspace.workspaceFolders || []).length > 0;
 
   if (showOnStartup && (!onlyWhenEmpty || !hasWorkspace)) {
-    setTimeout(() => {
-      if (!activePanel) {
-        showWelcomePanel(context);
-      }
-    }, 300);
+    if (!activePanel) {
+      showWelcomePanel(context);
+    }
   }
 }
 
@@ -192,6 +190,7 @@ function showWelcomePanel(context: vscode.ExtensionContext): void {
     vscode.ViewColumn.One,
     {
       enableScripts: true,
+      retainContextWhenHidden: true,
       localResourceRoots: [distRoot],
     }
   );
@@ -413,19 +412,35 @@ async function sendInitState(
 ): Promise<void> {
   const savedState = context.globalState.get<Record<string, unknown>>(STATE_KEY) || null;
   const config = getMeridianConfig();
-  const { activeWorkspace, discoveredProjects, recentCommits } = await gatherDiscoveryPayload(
-    savedState,
-    config
-  );
+
+  // Resolve only the active workspace metadata fast, then paint immediately.
+  const activeFolder = vscode.workspace.workspaceFolders?.[0];
+  let activeWorkspace: ActiveWorkspace | null = null;
+  if (activeFolder) {
+    const folderPath = activeFolder.uri.fsPath;
+    const [branch, iconDataUrl] = await Promise.all([
+      detectGitBranch(folderPath),
+      detectProjectIconDataUrl(folderPath),
+    ]);
+    activeWorkspace = {
+      name: activeFolder.name,
+      path: folderPath,
+      branch,
+      iconDataUrl,
+    };
+  }
 
   webview.postMessage({
     type: "init",
     state: savedState,
     config,
     activeWorkspace,
-    discoveredProjects,
-    recentCommits,
+    discoveredProjects: [],
+    recentCommits: [],
   });
+
+  // Run full disk repo scan and local git reflog parsing in the background.
+  void sendDiscoveryUpdate(context, webview);
 }
 
 async function sendDiscoveryUpdate(

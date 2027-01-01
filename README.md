@@ -41,5 +41,5 @@ npm run dev     # Watch-build webview bundle
 ```powershell
 npm install && npm run build
 npx @vscode/vsce package
-code --install-extension meridian-welcome-0.1.0.vsix
+code --install-extension meridian-welcome-1.0.1.vsix
 ```
