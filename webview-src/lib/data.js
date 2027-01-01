@@ -3,8 +3,8 @@ export const STORAGE_KEY = "meridian-welcome-ext-v1";
 export const THEMES = ["split", "obsidian"];
 
 export const PANEL_CATALOG = [
-  { id: "projects", title: "Projects", desc: "Tracked repositories with list or card grid and optional icons.", span: "span-5", tone: "blue" },
-  { id: "tasks", title: "Workspace tasks", desc: "Checkable sprint tasks for the selected project with quick-add.", span: "span-7", tone: "indigo" },
+  { id: "quickOpen", title: "Quick open", desc: "Project cards for one-click opening with a dedicated pinned row.", span: "span-12", tone: "indigo" },
+  { id: "projects", title: "Projects & tasks", desc: "Tracked repositories merged with each project's checkable todo list.", span: "span-12", tone: "blue" },
   { id: "github", title: "GitHub contributions", desc: "26-week contribution heatmap and streak summary (demo).", span: "span-8", tone: "emerald" },
   { id: "health", title: "Sprint summary", desc: "Clean numeric progress readout with open and completed counts.", span: "span-4", tone: "teal" },
   { id: "velocity", title: "Weekly velocity", desc: "12-week bar chart showing completed story points.", span: "span-6", tone: "cyan" },
@@ -32,7 +32,7 @@ export const DEFAULT_STATE = {
   showOnStartup: true,
   customizing: false,
   selectedProjectId: "aurora",
-  panels: ["projects", "tasks", "github", "health", "velocity", "prs"],
+  panels: ["quickOpen", "projects", "github", "health", "velocity", "prs"],
   panelSizes: {},
   notes: "// release checklist\n- tighten PR retry cap\n- merge panel reorder state\n- tag v0.4.0",
   projects: [
@@ -45,6 +45,7 @@ export const DEFAULT_STATE = {
       color: "blue",
       icon: "layers",
       iconDataUrl: null,
+      pinned: true,
       progress: 78,
       tasks: [
         { id: "t1", title: "Audit focus ring contrast across themes", tag: "ui", done: false },
@@ -61,6 +62,7 @@ export const DEFAULT_STATE = {
       color: "amber",
       icon: "zap",
       iconDataUrl: null,
+      pinned: false,
       progress: 64,
       tasks: [
         { id: "t4", title: "Cap exponential backoff jitter at 30s", tag: "core", done: false },
@@ -76,6 +78,7 @@ export const DEFAULT_STATE = {
       color: "emerald",
       icon: "grid",
       iconDataUrl: null,
+      pinned: true,
       progress: 86,
       tasks: [
         { id: "t6", title: "Add GitHub heatmap hover readout", tag: "ui", done: true },
@@ -91,6 +94,7 @@ export const DEFAULT_STATE = {
       color: "indigo",
       icon: "book",
       iconDataUrl: null,
+      pinned: false,
       progress: 45,
       tasks: [
         { id: "t8", title: "Publish caching ADR draft", tag: "rfc", done: false },

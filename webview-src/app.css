@@ -1213,10 +1213,10 @@ kbd {
 }
 
 .proj-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 82px 42px;
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 10px 12px;
   border-radius: var(--sw-radius-md);
   border: 1px solid var(--sw-border-default);
@@ -1228,6 +1228,29 @@ kbd {
   transition: transform var(--sw-duration-fast) var(--sw-ease-out),
               border-color var(--sw-duration-fast) var(--sw-ease-out),
               background-color var(--sw-duration-fast) var(--sw-ease-out);
+}
+
+.proj-select {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 82px 42px;
+  align-items: center;
+  gap: 10px;
+}
+
+.proj-select:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.proj-row:has(.proj-select:focus-visible) {
+  box-shadow: var(--sw-focus-ring);
 }
 
 [data-theme="split"] .panel[data-panel-id="projects"] .proj-row {
@@ -1251,11 +1274,484 @@ kbd {
 }
 
 .proj-list.is-cards .proj-row {
+  display: block;
+  padding: 14px 15px;
+}
+
+.proj-list.is-cards .proj-select {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 14px;
-  padding: 14px 15px;
+}
+
+.proj-list.is-cards .proj-main {
+  padding-right: 30px;
+}
+
+.proj-pin-btn {
+  width: 24px;
+  height: 24px;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--sw-gray-400);
+  opacity: 0.45;
+  transition: opacity var(--sw-duration-fast) var(--sw-ease-out),
+              color var(--sw-duration-fast) var(--sw-ease-out),
+              background-color var(--sw-duration-fast) var(--sw-ease-out),
+              border-color var(--sw-duration-fast) var(--sw-ease-out),
+              transform var(--sw-duration-press) var(--sw-ease-out);
+}
+
+.proj-list.is-cards .proj-pin-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.proj-row:hover .proj-pin-btn,
+.proj-row:focus-within .proj-pin-btn,
+.proj-pin-btn.is-pinned {
+  opacity: 1;
+}
+
+.proj-pin-btn:hover {
+  color: var(--sw-white);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.proj-pin-btn.is-pinned {
+  color: var(--sw-accent-primary);
+  background: var(--sw-accent-soft);
+  border-color: color-mix(in srgb, var(--sw-accent-primary) 45%, transparent);
+}
+
+/* Dark charcoal cards in Split mode need light pin hover styles */
+[data-theme="split"] .panel[data-panel-id="projects"] .proj-pin-btn {
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--sw-gray-400);
+}
+
+[data-theme="split"] .panel[data-panel-id="projects"] .proj-pin-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--sw-white);
+}
+
+[data-theme="split"] .panel[data-panel-id="projects"] .proj-pin-btn.is-pinned {
+  color: var(--sw-obsidian-900);
+  background: var(--sw-accent-primary);
+  border-color: transparent;
+}
+
+/* ==========================================================================
+   Merged Projects & Tasks Layout (inside ProjectsPanel)
+   ========================================================================== */
+.proj-merged-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.proj-tasks-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px 16px;
+  border-radius: var(--sw-radius-md);
+  border: 1px solid var(--sw-border-default);
+  background: var(--sw-bg-card-on-light);
+  color: var(--sw-text-primary);
+  min-width: 0;
+}
+
+[data-theme="split"] .panel[data-panel-id="projects"] .proj-tasks-pane {
+  border-color: transparent;
+  box-shadow: 0 4px 14px -8px rgba(18, 18, 22, 0.35);
+}
+
+.proj-tasks-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.proj-tasks-title {
+  margin: 0;
+  font-family: var(--sw-font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sw-gray-100);
+}
+
+.proj-tasks-sub {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--sw-gray-400);
+}
+
+.proj-tasks-empty {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--sw-gray-400);
+}
+
+[data-theme="split"] .panel[data-panel-id="projects"] .proj-tasks-pane .icon-ctrl {
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--sw-gray-400);
+}
+
+[data-theme="split"] .panel[data-panel-id="projects"] .proj-tasks-pane .icon-ctrl:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--sw-white);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+[data-theme="split"] .panel[data-panel-id="projects"] .proj-tasks-pane .icon-ctrl--del:hover {
+  color: var(--sw-status-danger);
+  border-color: rgba(245, 163, 163, 0.45);
+}
+
+/* ==========================================================================
+   Quick Open Projects Cards Panel (Pinned Row + Projects Row)
+   ========================================================================== */
+.qo-head {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.qo-head__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.qo-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 210px;
+  height: 30px;
+  padding: 0 8px 0 11px;
+  border-radius: var(--sw-radius-pill);
+  border: 1px solid var(--sw-border-default);
+  background: var(--sw-obsidian-850);
+  color: var(--sw-text-muted);
+  transition: border-color var(--sw-duration-fast) var(--sw-ease-out),
+              box-shadow var(--sw-duration-fast) var(--sw-ease-out);
+}
+
+.qo-search:hover {
+  border-color: var(--sw-border-strong);
+}
+
+.qo-search:focus-within {
+  border-color: var(--sw-accent-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sw-accent-primary) 18%, transparent);
+}
+
+.qo-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sw-text-primary);
+  font-size: 12px;
+  outline: none;
+  box-shadow: none;
+}
+
+.qo-search input:focus,
+.qo-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.qo-search input::placeholder {
+  color: var(--sw-text-muted);
+}
+
+.qo-search__clear {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  line-height: 0;
+  border: 0;
+  border-radius: var(--sw-radius-pill);
+  background: transparent;
+  color: var(--sw-text-muted);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background-color var(--sw-duration-fast) var(--sw-ease-out),
+              color var(--sw-duration-fast) var(--sw-ease-out);
+}
+
+.qo-search__clear:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--sw-text-primary);
+}
+
+.qo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.qo-row-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qo-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+  font-family: var(--sw-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sw-text-muted);
+}
+
+.qo-label__count {
+  padding: 1px 6px;
+  border-radius: var(--sw-radius-pill);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--sw-text-secondary);
+  font-size: 9.5px;
+}
+
+.qo-card-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.qo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: var(--sw-radius-md);
+  border: 1px solid var(--sw-border-default);
+  background: var(--sw-bg-input);
+  min-width: 0;
+  transition: border-color var(--sw-duration-fast) var(--sw-ease-out),
+              background-color var(--sw-duration-fast) var(--sw-ease-out),
+              transform var(--sw-duration-fast) var(--sw-ease-out);
+}
+
+.qo-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--sw-border-strong);
+  background: var(--sw-bg-elevated);
+}
+
+.qo-card.is-pinned {
+  border-color: color-mix(in srgb, var(--sw-accent-primary) 40%, var(--sw-border-default));
+  background: color-mix(in srgb, var(--sw-accent-primary) 6%, var(--sw-bg-input));
+}
+
+.qo-card.is-pinned:hover {
+  border-color: color-mix(in srgb, var(--sw-accent-primary) 62%, var(--sw-border-strong));
+  background: color-mix(in srgb, var(--sw-accent-primary) 9%, var(--sw-bg-elevated));
+}
+
+.qo-card.is-active-workspace {
+  border-color: rgba(155, 228, 180, 0.5);
+}
+
+.qo-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.qo-card__main {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.qo-card__main:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.qo-card:has(.qo-card__main:focus-visible) {
+  box-shadow: var(--sw-focus-ring);
+}
+
+.qo-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--sw-radius-sm);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--sw-accent-soft);
+  border: 1px solid rgba(210, 196, 251, 0.26);
+  color: var(--sw-accent-primary);
+}
+
+.qo-icon img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 3px;
+}
+
+.qo-icon[data-proj-color="blue"] {
+  background: rgba(185, 215, 255, 0.14);
+  color: var(--sw-status-info);
+  border-color: rgba(185, 215, 255, 0.28);
+}
+
+.qo-icon[data-proj-color="emerald"] {
+  background: var(--sw-ok-soft);
+  color: var(--sw-status-success);
+  border-color: rgba(155, 228, 180, 0.28);
+}
+
+.qo-icon[data-proj-color="amber"] {
+  background: var(--sw-warn-soft);
+  color: var(--sw-butter-300);
+  border-color: rgba(243, 230, 151, 0.3);
+}
+
+.qo-card__meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.qo-card__name {
+  font-family: var(--sw-font-display);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sw-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qo-card__name .status-dot {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.qo-card__sub {
+  margin-top: 2px;
+  font-family: var(--sw-font-mono);
+  font-size: 10.5px;
+  color: var(--sw-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qo-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sw-border-subtle);
+}
+
+.qo-open-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--sw-radius-pill);
+  border: 1px solid var(--sw-border-default);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--sw-text-primary);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: background-color var(--sw-duration-fast) var(--sw-ease-out),
+              border-color var(--sw-duration-fast) var(--sw-ease-out),
+              color var(--sw-duration-fast) var(--sw-ease-out),
+              transform var(--sw-duration-press) var(--sw-ease-out);
+}
+
+.qo-open-btn:hover {
+  background: var(--sw-accent-primary);
+  border-color: transparent;
+  color: var(--sw-text-on-accent);
+  font-weight: 600;
+}
+
+.qo-open-btn:active {
+  transform: scale(0.97);
+}
+
+.qo-pin-btn {
+  opacity: 0.55;
+  transition: opacity var(--sw-duration-fast) var(--sw-ease-out),
+              color var(--sw-duration-fast) var(--sw-ease-out),
+              background-color var(--sw-duration-fast) var(--sw-ease-out),
+              border-color var(--sw-duration-fast) var(--sw-ease-out),
+              transform var(--sw-duration-press) var(--sw-ease-out);
+}
+
+.qo-card:hover .qo-pin-btn,
+.qo-card:focus-within .qo-pin-btn,
+.qo-pin-btn.is-pinned {
+  opacity: 1;
+}
+
+.qo-pin-btn.is-pinned {
+  color: var(--sw-accent-primary);
+  background: var(--sw-accent-soft);
+  border-color: color-mix(in srgb, var(--sw-accent-primary) 45%, transparent);
+}
+
+.qo-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 10px;
+  text-align: center;
+  color: var(--sw-text-secondary);
+  font-size: 12px;
+}
+
+.qo-empty p {
+  margin: 0;
+}
+
+.qo-empty-text {
+  margin: 6px 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--sw-text-muted);
 }
 
 /* Colored Cards Project Accents */
@@ -2387,12 +2883,14 @@ kbd {
   .span-3, .span-4, .span-5, .span-6, .span-7, .span-8, .span-9, .span-10, .span-11 { grid-column: span 6; }
   .span-12 { grid-column: span 12; }
   .panel[data-panel-id="github"] { grid-column: span 12; }
+  .proj-merged-layout { grid-template-columns: 1fr; }
 }
 
 @container (max-width: 720px) {
   .sw-hero-kpis { grid-template-columns: 1fr; }
   .span-3, .span-4, .span-5, .span-6, .span-7, .span-8, .span-9, .span-10, .span-11, .span-12 { grid-column: span 12; }
-  .proj-list.is-cards, .lib-grid, .field-row { grid-template-columns: 1fr; }
+  .proj-list.is-cards, .lib-grid, .field-row, .qo-card-row { grid-template-columns: 1fr; }
+  .qo-search { width: 100%; }
   .quick-btn--end { margin-left: 0; }
 }
 

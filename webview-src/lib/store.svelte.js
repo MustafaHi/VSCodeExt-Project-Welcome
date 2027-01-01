@@ -32,7 +32,7 @@ function mergeState(parsed) {
     panelSizes:
       parsed?.panelSizes && typeof parsed.panelSizes === "object" ? { ...parsed.panelSizes } : {},
     projects: Array.isArray(parsed?.projects)
-      ? parsed.projects
+      ? parsed.projects.map((p) => ({ ...p, pinned: Boolean(p?.pinned) }))
       : structuredClone(DEFAULT_STATE.projects),
   };
 }
@@ -87,6 +87,12 @@ export class WelcomeStore {
   // Derived getters
   selectedProject = $derived(
     this.projects.find((p) => p.id === this.selectedProjectId) || this.projects[0] || null
+  );
+
+  pinnedProjects = $derived(this.projects.filter((p) => Boolean(p.pinned)));
+
+  sortedProjects = $derived(
+    [...this.projects].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
   );
 
   panelCount = $derived(this.panels.length);
@@ -283,6 +289,26 @@ export class WelcomeStore {
     this.saveState();
   }
 
+  togglePinProject(id) {
+    const target = this.projects.find((p) => p.id === id);
+    if (!target) return;
+    target.pinned = !target.pinned;
+    this.saveState();
+    this.showToast(target.pinned ? `Pinned ${target.name}` : `Unpinned ${target.name}`);
+  }
+
+  openProject(project, newWindow = false) {
+    if (!project) return;
+    this.selectedProjectId = project.id;
+    this.saveState();
+    const targetPath = String(project.path || "").trim();
+    if (!targetPath) {
+      this.showToast(`No folder linked for ${project.name} — edit to link one`);
+      return;
+    }
+    this.sendAction("openFolder", { path: targetPath, newWindow: Boolean(newWindow) });
+  }
+
   pinActiveWorkspace() {
     if (!this.activeWorkspace || this.isCurrentWorkspacePinned) return;
     const id = `p-${Date.now()}`;
@@ -295,6 +321,7 @@ export class WelcomeStore {
       color: "emerald",
       icon: null,
       iconDataUrl: this.activeWorkspace.iconDataUrl || null,
+      pinned: true,
       tasks: [],
     });
     this.selectedProjectId = id;
@@ -338,6 +365,7 @@ export class WelcomeStore {
       color: projColor,
       icon: null,
       iconDataUrl: this.pendingPickedIcon,
+      pinned: false,
       tasks: [{ id: `t-${Date.now()}`, title: "Plan initial milestone", tag: "setup", done: false }],
     });
     this.pendingPickedIcon = null;

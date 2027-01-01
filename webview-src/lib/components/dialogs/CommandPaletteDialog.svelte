@@ -44,11 +44,11 @@
     { id: 'projects:add', label: 'Add project…', group: 'projects', run: () => store.openProjectDialog(null) },
     { id: 'vscode:palette', label: 'VS Code Command Palette', group: 'vscode', run: () => store.sendAction('openCommandPalette') },
     { id: 'vscode:settings', label: 'Open Meridian Settings', group: 'vscode', run: () => store.sendAction('openSettings') },
-    ...store.projects.map((p) => ({
+    ...store.sortedProjects.map((p) => ({
       id: `project:${p.id}`,
-      label: `Select ${p.name}`,
-      group: p.branch || 'project',
-      run: () => store.selectProject(p.id),
+      label: `Open ${p.name}`,
+      group: p.pinned ? `pinned · ${p.branch || 'project'}` : p.branch || 'project',
+      run: () => store.openProject(p),
     })),
   ]);
 

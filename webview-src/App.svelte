@@ -24,7 +24,7 @@
   import { store } from './lib/store.svelte.js';
 
   import ProjectsPanel from './lib/components/panels/ProjectsPanel.svelte';
-  import TasksPanel from './lib/components/panels/TasksPanel.svelte';
+  import QuickOpenPanel from './lib/components/panels/QuickOpenPanel.svelte';
   import GithubPanel from './lib/components/panels/GithubPanel.svelte';
   import HealthPanel from './lib/components/panels/HealthPanel.svelte';
   import VelocityPanel from './lib/components/panels/VelocityPanel.svelte';
@@ -38,8 +38,8 @@
 
   const PANEL_MAP = new Map(PANEL_CATALOG.map((p) => [p.id, p]));
   const PANEL_COMPONENTS = {
+    quickOpen: QuickOpenPanel,
     projects: ProjectsPanel,
-    tasks: TasksPanel,
     github: GithubPanel,
     health: HealthPanel,
     velocity: VelocityPanel,
@@ -55,8 +55,8 @@
 
   const NAV_ITEMS = [
     { id: 'overview', label: 'Overview', panel: null, Icon: LayoutGrid },
-    { id: 'projects', label: 'Projects', panel: 'projects', Icon: Folder },
-    { id: 'tasks', label: 'Tasks', panel: 'tasks', Icon: CheckSquare },
+    { id: 'projects', label: 'Projects', panel: 'quickOpen', Icon: Folder },
+    { id: 'tasks', label: 'Tasks', panel: 'projects', Icon: CheckSquare },
     { id: 'insights', label: 'Insights', panel: 'github', Icon: BarChart3 },
     { id: 'notes', label: 'Scratchpad', panel: 'notes', Icon: FileText },
   ];
@@ -118,6 +118,8 @@
       target.scrollIntoView({ behavior, block: 'center' });
       if (item.panel === 'notes') {
         target.querySelector('textarea')?.focus({ preventScroll: true });
+      } else if (item.id === 'tasks') {
+        target.querySelector('.composer input')?.focus({ preventScroll: true });
       }
     }
   }
