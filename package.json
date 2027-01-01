@@ -1,0 +1,96 @@
+{
+  "name": "meridian-welcome",
+  "displayName": "Meridian — Project Welcome",
+  "description": "Replaces the built-in VS Code welcome screen with a modular project management dashboard, GitHub contributions, and customizable panels.",
+  "version": "0.1.0",
+  "publisher": "meridian",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Productivity",
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "meridian.openWelcome",
+        "title": "Meridian: Open Welcome Screen",
+        "icon": "$(home)"
+      },
+      {
+        "command": "meridian.newProject",
+        "title": "Meridian: Add Project",
+        "icon": "$(add)"
+      },
+      {
+        "command": "meridian.addPanel",
+        "title": "Meridian: Add Dashboard Panel",
+        "icon": "$(layout)"
+      },
+      {
+        "command": "meridian.resetLayout",
+        "title": "Meridian: Reset Welcome Layout",
+        "icon": "$(discard)"
+      }
+    ],
+    "configuration": {
+      "title": "Meridian Welcome",
+      "properties": {
+        "meridian.showOnStartup": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically open the Meridian welcome screen when VS Code starts."
+        },
+        "meridian.onlyWhenEmpty": {
+          "type": "boolean",
+          "default": false,
+          "description": "Only auto-open Meridian on startup when no workspace folder is open."
+        },
+        "meridian.theme": {
+          "type": "string",
+          "enum": [
+            "graphite",
+            "daylight",
+            "nord"
+          ],
+          "default": "graphite",
+          "description": "Default dashboard color palette."
+        },
+        "meridian.hueBackground": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the soft ambient hue background behind the dashboard."
+        },
+        "meridian.coloredCards": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use subtle tinted hue colors for dashboard panels and project cards."
+        },
+        "meridian.showProjectIcons": {
+          "type": "boolean",
+          "default": true,
+          "description": "Display project icons inside the Projects list and card views."
+        },
+        "meridian.projectsView": {
+          "type": "string",
+          "enum": [
+            "list",
+            "cards"
+          ],
+          "default": "cards",
+          "description": "Display tracked projects as compact list rows or a card grid."
+        },
+        "meridian.githubUsername": {
+          "type": "string",
+          "default": "alex-dev",
+          "description": "GitHub username label displayed on the contributions panel."
+        }
+      }
+    }
+  }
+}

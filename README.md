@@ -1,0 +1,24 @@
+# Meridian — Project Welcome for VS Code
+
+Replaces the default VS Code Welcome tab with a flat, modular project management dashboard featuring customizable panels, local persistence, and Git-aware folder launching.
+
+## Features
+- **Modular Panel Grid (`+ Add panel` & `Customize`)**: Add, remove, and reorder panels — saved in VS Code `globalState`.
+- **Included Demo Panels**: Projects (`List` or `Cards` view with optional embedded project icons), Workspace Tasks (with quick-add), 26-week GitHub Contributions heatmap, Sprint Summary, Weekly Velocity bars, Pull Requests, Recent Activity, and Scratchpad.
+- **Visual Toggles**:
+  - **Palettes**: `Graphite` (dark), `Daylight` (light), `Nord` (arctic)
+  - **Hue bg**: Toggle the soft ambient hue background on or off
+  - **Colored cards**: Toggle subtle tinted hue colors on panels and project cards
+  - **Project icons**: Automatically displays a project's local `icon.svg` / `icon.png` / `favicon` when added from disk, falling back to an icon or initial badge
+- **Real VS Code Actions**: Open folders, clone repositories, create new files, open recent workspaces, auto-detect `.git/HEAD` branches, and toggle `meridian.showOnStartup`.
+
+## Run Locally
+1. Open `C:\Users\musta\Documents\Projects\vsCodeExt\ProjectWelcome` in VS Code.
+2. Press **F5** to launch the Extension Development Host.
+3. Run **Meridian: Open Welcome Screen** from the Command Palette (`Ctrl+Shift+P`), or restart to see it auto-open on startup.
+
+## Package as `.vsix`
+```powershell
+npx @vscode/vsce package
+code --install-extension meridian-welcome-0.1.0.vsix
+```
