@@ -266,31 +266,30 @@ kbd {
 .hue-bg__c {
   position: absolute;
   border-radius: 50%;
-  filter: blur(115px);
 }
 
 .hue-bg__a {
-  width: 54vw;
-  height: 46vw;
-  top: -22vw;
-  left: -8vw;
-  background: radial-gradient(circle, var(--hue-a) 0%, transparent 66%);
+  width: 64vw;
+  height: 56vw;
+  top: -26vw;
+  left: -12vw;
+  background: radial-gradient(closest-side, var(--hue-a) 0%, transparent 100%);
 }
 
 .hue-bg__b {
-  width: 48vw;
-  height: 44vw;
-  top: -18vw;
-  right: -10vw;
-  background: radial-gradient(circle, var(--hue-b) 0%, transparent 68%);
+  width: 58vw;
+  height: 54vw;
+  top: -22vw;
+  right: -14vw;
+  background: radial-gradient(closest-side, var(--hue-b) 0%, transparent 100%);
 }
 
 .hue-bg__c {
-  width: 46vw;
-  height: 42vw;
-  bottom: -22vw;
-  right: 16vw;
-  background: radial-gradient(circle, var(--hue-c) 0%, transparent 68%);
+  width: 56vw;
+  height: 52vw;
+  bottom: -26vw;
+  right: 12vw;
+  background: radial-gradient(closest-side, var(--hue-c) 0%, transparent 100%);
 }
 
 /* ---------- Top Appearance Control Strip ---------- */
@@ -359,7 +358,7 @@ kbd {
   font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: all var(--t);
+  transition: background-color var(--t), color var(--t), border-color var(--t), transform var(--dur-press) var(--ease-out);
 }
 
 .bar-btn:hover {
@@ -520,7 +519,7 @@ kbd {
   font-weight: 500;
   cursor: pointer;
   box-shadow: var(--specular);
-  transition: all var(--t);
+  transition: background-color var(--t), color var(--t), border-color var(--t), transform var(--dur-press) var(--ease-out);
 }
 
 .quick-btn:hover {
@@ -553,12 +552,11 @@ kbd {
   gap: 12px;
   padding: 16px 17px;
   border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--bg-elev) 86%, transparent);
-  backdrop-filter: blur(16px);
+  background: color-mix(in srgb, var(--bg-elev) 92%, transparent);
   border: 1px solid var(--line);
   box-shadow: var(--specular), var(--panel-shadow);
   min-width: 0;
-  transition: border-color var(--t), background var(--t), box-shadow var(--t), opacity var(--t), transform var(--t);
+  transition: border-color var(--t), background-color var(--t), box-shadow var(--t), opacity var(--t), transform var(--t);
 }
 
 .panel:hover { border-color: var(--line-strong); }
@@ -735,7 +733,7 @@ kbd {
   color: var(--text-muted);
   font-size: 12px;
   cursor: pointer;
-  transition: all var(--t);
+  transition: background-color var(--t), color var(--t), border-color var(--t), transform var(--dur-press) var(--ease-out);
 }
 
 .icon-ctrl:hover { color: var(--text); background: var(--bg-hover); border-color: var(--line-strong); }
@@ -922,7 +920,7 @@ kbd {
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: all var(--t);
+  transition: background-color var(--t), color var(--t), border-color var(--t), transform var(--dur-press) var(--ease-out);
 }
 .view-seg button:hover { color: var(--text); }
 .view-seg button.is-active { background: var(--bg-elev); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.16); }
@@ -957,7 +955,7 @@ kbd {
   place-items: center;
   font-size: 10px;
   color: var(--accent-ink);
-  transition: all var(--t);
+  transition: background-color var(--t), color var(--t), border-color var(--t), transform var(--dur-press) var(--ease-out);
 }
 
 .chk:hover { border-color: var(--accent); }
@@ -1250,14 +1248,12 @@ kbd {
   color: var(--text);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5), var(--specular);
 
-  /* Native top-layer <dialog> enter/exit transition */
+  /* Native top-layer <dialog> enter/exit transition (compositor-only) */
   opacity: 0;
-  transform: scale(0.95);
-  filter: blur(4px);
+  transform: scale(0.96);
   transition:
     opacity var(--dur-dismiss) var(--ease-away),
     transform var(--dur-dismiss) var(--ease-away),
-    filter var(--dur-dismiss) var(--ease-away),
     overlay var(--dur-dismiss) allow-discrete,
     display var(--dur-dismiss) allow-discrete;
 }
@@ -1265,11 +1261,9 @@ kbd {
 .dialog[open] {
   opacity: 1;
   transform: scale(1);
-  filter: blur(0);
   transition:
     opacity var(--dur-menu) var(--ease-soft),
     transform var(--dur-menu) var(--ease-out),
-    filter var(--dur-menu) var(--ease-out),
     overlay var(--dur-menu) allow-discrete,
     display var(--dur-menu) allow-discrete;
 }
@@ -1277,8 +1271,7 @@ kbd {
 @starting-style {
   .dialog[open] {
     opacity: 0;
-    transform: scale(0.94);
-    filter: blur(4px);
+    transform: scale(0.95);
   }
 }
 
@@ -1286,20 +1279,16 @@ kbd {
 .dialog--form { padding: 18px; }
 .dialog::backdrop {
   background: rgba(0, 0, 0, 0);
-  backdrop-filter: blur(0px);
   transition:
     background-color var(--dur-dismiss) var(--ease-away),
-    backdrop-filter var(--dur-dismiss) var(--ease-away),
     overlay var(--dur-dismiss) allow-discrete,
     display var(--dur-dismiss) allow-discrete;
 }
 
 .dialog[open]::backdrop {
-  background: rgba(0, 0, 0, 0.52);
-  backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, 0.56);
   transition:
     background-color var(--dur-overlay) var(--ease-soft),
-    backdrop-filter var(--dur-overlay) var(--ease-soft),
     overlay var(--dur-overlay) allow-discrete,
     display var(--dur-overlay) allow-discrete;
 }
@@ -1307,7 +1296,6 @@ kbd {
 @starting-style {
   .dialog[open]::backdrop {
     background: rgba(0, 0, 0, 0);
-    backdrop-filter: blur(0px);
   }
 }
 
@@ -1452,8 +1440,8 @@ kbd {
 }
 
 @keyframes checkPop {
-  0% { transform: scale(0.72); filter: blur(1.5px); }
-  100% { transform: scale(1); filter: blur(0); }
+  0% { transform: scale(0.75); opacity: 0.7; }
+  100% { transform: scale(1); opacity: 1; }
 }
 
 @keyframes panelEnter {
@@ -1482,8 +1470,8 @@ kbd {
 }
 
 @keyframes toastIn {
-  from { opacity: 0; transform: translate(-50%, 10px) scale(0.96); filter: blur(4px); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); }
+  from { opacity: 0; transform: translate(-50%, 10px) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 
 /* ---------- Responsive / Narrow VS Code Splits ---------- */

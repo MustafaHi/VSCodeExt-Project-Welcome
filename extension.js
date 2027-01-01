@@ -123,7 +123,6 @@ function showWelcomePanel(context) {
     vscode.ViewColumn.One,
     {
       enableScripts: true,
-      retainContextWhenHidden: true,
       localResourceRoots: [mediaRoot],
     }
   );
@@ -160,7 +159,7 @@ async function handleMessage(context, msg) {
   switch (msg.type) {
     case "ready": {
       webviewReady = true;
-      sendInitState(context, activePanel.webview);
+      await sendInitState(context, activePanel.webview);
       if (pendingAction) {
         const action = pendingAction;
         pendingAction = null;
@@ -202,8 +201,10 @@ async function handleMessage(context, msg) {
       if (!picked || !picked[0]) return;
       const folderPath = picked[0].fsPath;
       const name = path.basename(folderPath);
-      const branch = detectGitBranch(folderPath);
-      const iconDataUrl = detectProjectIconDataUrl(folderPath);
+      const [branch, iconDataUrl] = await Promise.all([
+        detectGitBranch(folderPath),
+        detectProjectIconDataUrl(folderPath),
+      ]);
       activePanel?.webview.postMessage({
         type: "projectPicked",
         project: { name, path: folderPath, branch, iconDataUrl },
@@ -243,22 +244,29 @@ async function handleMessage(context, msg) {
  * @param {vscode.ExtensionContext} context
  * @param {vscode.Webview} webview
  */
-function sendInitState(context, webview) {
+async function sendInitState(context, webview) {
   const savedState = context.globalState.get(STATE_KEY) || null;
   const activeFolder = vscode.workspace.workspaceFolders?.[0];
+  let activeWorkspace = null;
+  if (activeFolder) {
+    const folderPath = activeFolder.uri.fsPath;
+    const [branch, iconDataUrl] = await Promise.all([
+      detectGitBranch(folderPath),
+      detectProjectIconDataUrl(folderPath),
+    ]);
+    activeWorkspace = {
+      name: activeFolder.name,
+      path: folderPath,
+      branch,
+      iconDataUrl,
+    };
+  }
 
   webview.postMessage({
     type: "init",
     state: savedState,
     config: getMeridianConfig(),
-    activeWorkspace: activeFolder
-      ? {
-          name: activeFolder.name,
-          path: activeFolder.uri.fsPath,
-          branch: detectGitBranch(activeFolder.uri.fsPath),
-          iconDataUrl: detectProjectIconDataUrl(activeFolder.uri.fsPath),
-        }
-      : null,
+    activeWorkspace,
   });
 }
 
@@ -270,20 +278,19 @@ function resolveUserPath(p) {
   return p;
 }
 
-function detectGitBranch(folderPath) {
+async function detectGitBranch(folderPath) {
   try {
     const dotGit = path.join(folderPath, ".git");
-    if (!fs.existsSync(dotGit)) return "";
+    const stat = await fs.promises.stat(dotGit);
     let gitDir = dotGit;
-    if (fs.statSync(dotGit).isFile()) {
-      const content = fs.readFileSync(dotGit, "utf8").trim();
+    if (stat.isFile()) {
+      const content = (await fs.promises.readFile(dotGit, "utf8")).trim();
       const m = content.match(/^gitdir:\s*(.+)$/);
       if (!m) return "";
       gitDir = path.resolve(folderPath, m[1].trim());
     }
     const headFile = path.join(gitDir, "HEAD");
-    if (!fs.existsSync(headFile)) return "";
-    const head = fs.readFileSync(headFile, "utf8").trim();
+    const head = (await fs.promises.readFile(headFile, "utf8")).trim();
     const match = head.match(/^ref:\s+refs\/heads\/(.+)$/);
     return match ? match[1] : head.slice(0, 7) || "";
   } catch {
@@ -291,7 +298,7 @@ function detectGitBranch(folderPath) {
   }
 }
 
-function detectProjectIconDataUrl(folderPath) {
+async function detectProjectIconDataUrl(folderPath) {
   const candidates = [
     "icon.png",
     "logo.png",
@@ -306,12 +313,11 @@ function detectProjectIconDataUrl(folderPath) {
   for (const rel of candidates) {
     const full = path.join(folderPath, rel);
     try {
-      if (!fs.existsSync(full)) continue;
-      const stat = fs.statSync(full);
-      if (stat.size > 200 * 1024) continue; // skip oversized images
+      const stat = await fs.promises.stat(full);
+      if (!stat.isFile() || stat.size > 32 * 1024) continue; // cap at 32KB (renders at 16x16px)
       const ext = path.extname(full).toLowerCase();
       const mime = ext === ".svg" ? "image/svg+xml" : "image/png";
-      const data = fs.readFileSync(full).toString("base64");
+      const data = (await fs.promises.readFile(full)).toString("base64");
       return `data:${mime};base64,${data}`;
     } catch {
       // ignore unreadable files
