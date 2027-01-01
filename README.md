@@ -16,11 +16,13 @@ Replaces the default VS Code Welcome tab with a zero-setup local project launche
 
 ## Architecture
 - **Extension Host** (`src/extension.ts` → `out/extension.js`): Strict TypeScript managing VS Code commands, settings, `globalState` persistence, local repo discovery, `.git/HEAD` branch & `.git/logs/HEAD` commit parsing, and local icon discovery.
-- **Webview UI** (`webview-src/` → `media/dist/`): Strict TypeScript + **Svelte 5** runes, bundled with **Vite**.
+- **Webview UI** (`webview-src/` → `media/dist/`): Strict TypeScript + **Svelte 5** runes, bundled with **Vite+** (`vp`).
 
 ## Scripts
 ```powershell
 npm run check   # Type-check extension host (tsc) and webview (svelte-check)
+npm run lint    # Lint via Vite+ (vp lint)
+npm run format  # Format via Vite+ (vp fmt)
 npm run build   # Compile extension host and build webview bundle
 npm run dev     # Watch-build webview bundle
 ```

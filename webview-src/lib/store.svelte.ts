@@ -65,7 +65,7 @@ function mergeState(parsed: Partial<PersistedState> | null | undefined): Persist
 
   return {
     ...structuredClone(DEFAULT_STATE),
-    ...(parsed || {}),
+    ...parsed,
     theme: normalizeTheme(parsed?.theme),
     customizing: false,
     panels,

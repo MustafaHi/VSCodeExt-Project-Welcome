@@ -4,7 +4,7 @@ src/**
 webview-src/**
 node_modules/**
 tsconfig.json
-vite.config.js
+vite.config.ts
 svelte.config.js
 package-lock.json
 **/*.map
