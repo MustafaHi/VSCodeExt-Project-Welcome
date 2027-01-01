@@ -1,4 +1,5 @@
 <script>
+  import { Plus, X } from '@lucide/svelte';
   import { PANEL_CATALOG } from '../../data.js';
   import { store } from '../../store.svelte.js';
 
@@ -38,7 +39,10 @@
       <h2 id="libTitle">Add panels</h2>
       <p class="dialog__sub">Choose which widgets appear on your welcome screen.</p>
     </div>
-    <button type="button" class="esc" onclick={closeDialog}>Esc</button>
+    <button type="button" class="esc" onclick={closeDialog} aria-label="Close panel library">
+      <X size={12} strokeWidth={2} aria-hidden="true" />
+      <span>Esc</span>
+    </button>
   </div>
 
   <div class="lib-grid" id="libraryGrid">
@@ -56,7 +60,13 @@
             class={['btn', added ? 'btn--subtle' : 'btn--primary', 'btn--sm']}
             onclick={() => store.togglePanel(def.id)}
           >
-            {added ? 'Remove' : '+ Add'}
+            {#if added}
+              <X size={12} strokeWidth={2} aria-hidden="true" />
+              <span>Remove</span>
+            {:else}
+              <Plus size={12} strokeWidth={2.2} aria-hidden="true" />
+              <span>Add</span>
+            {/if}
           </button>
         </div>
       </div>

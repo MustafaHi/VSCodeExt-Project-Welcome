@@ -1,4 +1,5 @@
 <script>
+  import { Search, X } from '@lucide/svelte';
   import { store } from '../../store.svelte.js';
 
   let dialogEl = $state(null);
@@ -38,10 +39,8 @@
       group: 'layout',
       run: () => store.setProjectsView(store.projectsView === 'cards' ? 'list' : 'cards'),
     },
-    { id: 'theme:skillway', label: 'Theme: Skillway', group: 'theme', run: () => store.applyTheme('skillway') },
-    { id: 'theme:graphite', label: 'Theme: Graphite', group: 'theme', run: () => store.applyTheme('graphite') },
-    { id: 'theme:daylight', label: 'Theme: Daylight', group: 'theme', run: () => store.applyTheme('daylight') },
-    { id: 'theme:nord', label: 'Theme: Nord', group: 'theme', run: () => store.applyTheme('nord') },
+    { id: 'theme:split', label: 'Theme: Split Editorial', group: 'theme', run: () => store.applyTheme('split') },
+    { id: 'theme:obsidian', label: 'Theme: Obsidian Mono', group: 'theme', run: () => store.applyTheme('obsidian') },
     { id: 'projects:add', label: 'Add project…', group: 'projects', run: () => store.openProjectDialog(null) },
     { id: 'vscode:palette', label: 'VS Code Command Palette', group: 'vscode', run: () => store.sendAction('openCommandPalette') },
     { id: 'vscode:settings', label: 'Open Meridian Settings', group: 'vscode', run: () => store.sendAction('openSettings') },
@@ -74,6 +73,11 @@
 
   function closeDialog() {
     store.paletteOpen = false;
+  }
+
+  function clearQuery() {
+    query = '';
+    inputEl?.focus();
   }
 
   function runCommand(cmd) {
@@ -121,9 +125,7 @@
   onclick={handleBackdropClick}
 >
   <div class="dialog__search">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-      <circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.2" y2="16.2" />
-    </svg>
+    <Search size={15} strokeWidth={2} aria-hidden="true" />
     <input
       bind:this={inputEl}
       bind:value={query}
@@ -133,6 +135,17 @@
       autocomplete="off"
       onkeydown={handleInputKeydown}
     />
+    {#if query}
+      <button
+        type="button"
+        class="dialog__clear"
+        aria-label="Clear search"
+        title="Clear search"
+        onclick={clearQuery}
+      >
+        <X size={13} strokeWidth={2} aria-hidden="true" />
+      </button>
+    {/if}
     <button type="button" class="esc" onclick={closeDialog}>Esc</button>
   </div>
 
@@ -153,6 +166,8 @@
         <span>{cmd.label}</span>
         <span class="palette-group">{cmd.group}</span>
       </button>
+    {:else}
+      <div class="palette-empty">No commands match “{query.trim()}”.</div>
     {/each}
   </div>
 </dialog>

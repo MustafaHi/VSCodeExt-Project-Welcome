@@ -6,7 +6,7 @@ Replaces the default VS Code Welcome tab with a flat, modular project management
 - **Modular Panel Grid (`+ Add panel` & `Customize`)**: Add, remove (in Customize mode), drag-and-drop reorder, and resize cards across the 12-column grid (mouse corner handle or keyboard `ArrowLeft`/`ArrowRight`; double-click or `Enter`/`Home` to reset) — saved in VS Code `globalState`.
 - **Included Demo Panels**: Projects (`List` or `Cards` view with optional embedded project icons), Workspace Tasks (with quick-add), 26-week GitHub Contributions heatmap, Sprint Summary, Weekly Velocity bars, Pull Requests, Recent Activity, and Scratchpad.
 - **Visual Toggles**:
-  - **Palettes**: `Skillway` (obsidian + lavender & butter, default), `Graphite` (dark), `Daylight` (light), `Nord` (arctic)
+  - **Palettes**: `Split Editorial` (default — dark shell `#121216` with crisp cool-gray split panel `#E8E9EC`, lavender & butter accents) and `Obsidian Mono` (unified dark hairline canvas `#141416` with soft lavender & white active pills)
   - **Hue bg**: Toggle the soft ambient hue background on or off
   - **Colored cards**: Toggle subtle tinted hue colors on panels and project cards
   - **Project icons**: Automatically displays a project's local `icon.svg` / `icon.png` / `favicon` when added from disk, falling back to an icon or initial badge

@@ -1,6 +1,26 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { DEMO_PRS, PANEL_CATALOG, getPanelSpan } from './lib/data.js';
+  import {
+    ArrowUpRight,
+    BarChart3,
+    CheckSquare,
+    Clock,
+    FilePlus2,
+    FileText,
+    Folder,
+    FolderOpen,
+    GitBranch,
+    Image,
+    LayoutGrid,
+    Palette,
+    Plus,
+    RotateCcw,
+    Search,
+    Settings,
+    SlidersHorizontal,
+    Sparkles,
+  } from '@lucide/svelte';
+  import { DEMO_PRS, GH, PANEL_CATALOG, getPanelSpan } from './lib/data.js';
   import { store } from './lib/store.svelte.js';
 
   import ProjectsPanel from './lib/components/panels/ProjectsPanel.svelte';
@@ -29,38 +49,24 @@
   };
 
   const THEME_OPTIONS = [
-    { id: 'skillway', label: 'Skillway' },
-    { id: 'graphite', label: 'Graphite' },
-    { id: 'daylight', label: 'Daylight' },
-    { id: 'nord', label: 'Nord' },
+    { id: 'split', label: 'Split' },
+    { id: 'obsidian', label: 'Obsidian' },
+  ];
+
+  const NAV_ITEMS = [
+    { id: 'overview', label: 'Overview', panel: null, Icon: LayoutGrid },
+    { id: 'projects', label: 'Projects', panel: 'projects', Icon: Folder },
+    { id: 'tasks', label: 'Tasks', panel: 'tasks', Icon: CheckSquare },
+    { id: 'insights', label: 'Insights', panel: 'github', Icon: BarChart3 },
+    { id: 'notes', label: 'Scratchpad', panel: 'notes', Icon: FileText },
   ];
 
   const QUICK_ACTIONS = [
-    {
-      action: 'openFolder',
-      label: 'Open folder',
-      svg: '<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z" />',
-    },
-    {
-      action: 'cloneRepo',
-      label: 'Clone repo',
-      svg: '<circle cx="6" cy="6" r="2.2" /><circle cx="18" cy="6" r="2.2" /><circle cx="6" cy="18" r="2.2" /><path d="M6 8.2v7.6M18 8.2c0 3.4-6 2.8-12 6.8" />',
-    },
-    {
-      action: 'newFile',
-      label: 'New file',
-      svg: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M12 12v6M9 15h6" />',
-    },
-    {
-      action: 'openRecent',
-      label: 'Open recent',
-      svg: '<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />',
-    },
-    {
-      action: 'openSettings',
-      label: 'Settings',
-      svg: '<circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3" />',
-    },
+    { action: 'openFolder', label: 'Open folder', Icon: FolderOpen },
+    { action: 'cloneRepo', label: 'Clone repo', Icon: GitBranch },
+    { action: 'newFile', label: 'New file', Icon: FilePlus2 },
+    { action: 'openRecent', label: 'Open recent', Icon: Clock },
+    { action: 'openSettings', label: 'Settings', Icon: Settings },
   ];
 
   let gridEl = $state(null);
@@ -77,7 +83,7 @@
   let lastResizePoint = null;
 
   const statusTheme = $derived(
-    store.theme ? store.theme[0].toUpperCase() + store.theme.slice(1) : 'Skillway'
+    store.theme === 'obsidian' ? 'Obsidian Mono' : 'Split Editorial'
   );
   const panelCountLabel = $derived(
     `${store.panelCount} panel${store.panelCount === 1 ? '' : 's'}`
@@ -91,6 +97,41 @@
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
+  }
+
+  async function handleRailClick(item) {
+    store.setActiveNav(item.id);
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+
+    if (!item.panel) {
+      window.scrollTo({ top: 0, behavior });
+      return;
+    }
+
+    if (!store.panels.includes(item.panel)) {
+      store.togglePanel(item.panel);
+      await tick();
+    }
+
+    const target = gridEl?.querySelector(`.panel[data-panel-id="${item.panel}"]`);
+    if (target) {
+      target.scrollIntoView({ behavior, block: 'center' });
+      if (item.panel === 'notes') {
+        target.querySelector('textarea')?.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function focusPanel(panelId) {
+    const item = NAV_ITEMS.find((n) => n.panel === panelId);
+    if (item) {
+      handleRailClick(item);
+      return;
+    }
+    const target = gridEl?.querySelector(`.panel[data-panel-id="${panelId}"]`);
+    if (target) {
+      target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    }
   }
 
   async function mutateWithFlip(mutate) {
@@ -117,7 +158,7 @@
             { transform: `translate(${dx}px, ${dy}px)` },
             { transform: 'translate(0, 0)' },
           ],
-          { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
+          { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
         );
       });
     }
@@ -399,117 +440,165 @@
   onmessage={handleWindowMessage}
 />
 
-<!-- Compact Controls Strip -->
-<div class="preview-bar" aria-label="Appearance controls">
-  <div class="preview-bar__group">
-    <div class="seg" role="group" aria-label="Color palette">
-      {#each THEME_OPTIONS as t (t.id)}
-        {const active = $derived(store.theme === t.id)}
-        <button
-          type="button"
-          class={['seg__btn', active && 'is-active']}
-          aria-pressed={active}
-          onclick={() => store.applyTheme(t.id)}
-        >
-          <span class={['dot-swatch', `dot-swatch--${t.id}`]}></span>{t.label}
-        </button>
-      {/each}
-    </div>
-  </div>
-  <div class="preview-bar__group">
-    <button
-      type="button"
-      class={['bar-btn', store.hueBg && 'is-active']}
-      aria-pressed={store.hueBg}
-      onclick={() => store.toggleHue()}
-    >Hue bg</button>
-    <button
-      type="button"
-      class={['bar-btn', store.coloredCards && 'is-active']}
-      aria-pressed={store.coloredCards}
-      onclick={() => store.toggleColoredCards()}
-    >Colored cards</button>
-    <button
-      type="button"
-      class={['bar-btn', store.showIcons && 'is-active']}
-      aria-pressed={store.showIcons}
-      onclick={() => store.toggleIcons()}
-    >Project icons</button>
-    <button
-      type="button"
-      class="bar-btn"
-      onclick={handleResetLayout}
-    >Reset layout</button>
-  </div>
-</div>
-
-<!-- Ambient Hue Background Layer -->
+<!-- Ambient Hue Background Layer (pure radial gradients) -->
 <div class="hue-bg" aria-hidden="true">
   <div class="hue-bg__a"></div>
   <div class="hue-bg__b"></div>
   <div class="hue-bg__c"></div>
 </div>
 
-<!-- Full-bleed Welcome Dashboard -->
-<main class="workspace">
-  <div class="workspace__inner">
-    <header class="app-head">
-      <div class="app-head__left">
-        <div class="app-title-row">
-          <span class="app-logo" aria-hidden="true">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <rect x="3" y="3" width="7" height="7" rx="1.5" />
-              <rect x="14" y="3" width="7" height="7" rx="1.5" />
-              <rect x="3" y="14" width="7" height="7" rx="1.5" />
-              <rect x="14" y="14" width="7" height="7" rx="1.5" />
-            </svg>
-          </span>
-          <h1 class="app-title">Welcome</h1>
+<!-- Skillway × NextSkill App Frame -->
+<div class="sw-app-shell">
+  <!-- 72px Vertical Icon Rail -->
+  <aside class="sw-rail" aria-label="Workspace navigation">
+    <div class="sw-rail-wordmark" aria-hidden="true">
+      <LayoutGrid size={18} strokeWidth={2.1} />
+    </div>
+
+    <div class="sw-rail-sep" aria-hidden="true"></div>
+
+    {#each NAV_ITEMS as item (item.id)}
+      {const active = $derived(store.activeNav === item.id)}
+      {const badgeCount = $derived(item.id === 'tasks' ? store.openTasksCount : 0)}
+      {const NavIcon = $derived(item.Icon)}
+      <button
+        type="button"
+        class={['sw-rail-btn', active && 'is-active']}
+        title={item.label}
+        aria-label={item.label}
+        aria-current={active ? 'page' : undefined}
+        onclick={() => handleRailClick(item)}
+      >
+        <NavIcon size={18} strokeWidth={1.85} aria-hidden="true" />
+        {#if badgeCount > 0}
+          <span class="sw-rail-badge tabular">{badgeCount}</span>
+        {/if}
+      </button>
+    {/each}
+
+    <div class="sw-rail-spacer"></div>
+
+    <button
+      type="button"
+      class="sw-rail-btn"
+      title="Search (Ctrl+K)"
+      aria-label="Search commands"
+      onclick={() => store.openPalette()}
+    >
+      <Search size={18} strokeWidth={1.85} aria-hidden="true" />
+    </button>
+
+    <button
+      type="button"
+      class="sw-rail-btn"
+      title="Settings"
+      aria-label="Open Meridian settings"
+      onclick={() => store.sendAction('openSettings')}
+    >
+      <Settings size={18} strokeWidth={1.85} aria-hidden="true" />
+    </button>
+  </aside>
+
+  <!-- Main Content Column -->
+  <main class="sw-main-col">
+    <!-- Sticky Top Bar -->
+    <header class="sw-topbar">
+      <div class="sw-topbar-group">
+        <div class="sw-brand">
+          <h1 class="sw-brand-name">Welcome</h1>
           <span class="meta-divider" aria-hidden="true"></span>
           <span class="meta-inline" id="summaryMeta">{summaryMeta}</span>
-          <span class="tag-demo">demo data</span>
+          <span class="sw-brand-tag">demo</span>
         </div>
       </div>
 
-      <div class="app-head__right">
-        <button type="button" class="btn btn--subtle" id="btnCommand" onclick={() => store.openPalette()}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.2" y2="16.2" />
-          </svg>
+      <div class="sw-topbar-group">
+        <div class="sw-theme-switcher" role="group" aria-label="Surface mode">
+          {#each THEME_OPTIONS as t (t.id)}
+            {const active = $derived(store.theme === t.id)}
+            <button
+              type="button"
+              class={['sw-theme-btn', active && 'is-active']}
+              aria-pressed={active}
+              onclick={() => store.applyTheme(t.id)}
+            >
+              <span class={['dot-swatch', `dot-swatch--${t.id}`]}></span>{t.label}
+            </button>
+          {/each}
+        </div>
+
+        <button
+          type="button"
+          class={['bar-btn', store.hueBg && 'is-active']}
+          aria-pressed={store.hueBg}
+          onclick={() => store.toggleHue()}
+          style="display:inline-flex;align-items:center;gap:5px;"
+        >
+          <Sparkles size={12} strokeWidth={2} aria-hidden="true" />
+          <span>Hue</span>
+        </button>
+        <button
+          type="button"
+          class={['bar-btn', store.coloredCards && 'is-active']}
+          aria-pressed={store.coloredCards}
+          onclick={() => store.toggleColoredCards()}
+          style="display:inline-flex;align-items:center;gap:5px;"
+        >
+          <Palette size={12} strokeWidth={2} aria-hidden="true" />
+          <span>Colored</span>
+        </button>
+        <button
+          type="button"
+          class={['bar-btn', store.showIcons && 'is-active']}
+          aria-pressed={store.showIcons}
+          onclick={() => store.toggleIcons()}
+          style="display:inline-flex;align-items:center;gap:5px;"
+        >
+          <Image size={12} strokeWidth={2} aria-hidden="true" />
+          <span>Icons</span>
+        </button>
+        <button
+          type="button"
+          class="bar-btn"
+          onclick={handleResetLayout}
+          style="display:inline-flex;align-items:center;gap:5px;"
+        >
+          <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+          <span>Reset</span>
+        </button>
+
+        <button type="button" class="btn btn--subtle btn--sm" id="btnCommand" onclick={() => store.openPalette()}>
+          <Search size={13} strokeWidth={2} aria-hidden="true" />
           <span>Search</span>
           <kbd>Ctrl+K</kbd>
         </button>
         <button
           type="button"
-          class={['btn btn--subtle', store.customizing && 'is-active']}
+          class={['btn btn--subtle btn--sm', store.customizing && 'is-active']}
           id="btnCustomize"
           onclick={() => store.toggleCustomize()}
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-            <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4" />
-          </svg>
+          <SlidersHorizontal size={13} strokeWidth={2} aria-hidden="true" />
           <span>{store.customizing ? 'Done' : 'Customize'}</span>
         </button>
-        <button type="button" class="btn btn--primary" id="btnAddPanel" onclick={() => store.openLibrary()}>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-            <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          Add panel
+        <button type="button" class="btn btn--primary btn--sm" id="btnAddPanel" onclick={() => store.openLibrary()}>
+          <Plus size={13} strokeWidth={2.2} aria-hidden="true" />
+          <span>Add panel</span>
         </button>
       </div>
     </header>
 
+    <!-- Quick Start Pill Bar -->
     <nav class="quick-bar" aria-label="Start actions">
       {#each QUICK_ACTIONS as item (item.action)}
+        {const ActionIcon = $derived(item.Icon)}
         <button
           type="button"
           class="quick-btn"
           onclick={() => store.sendAction(item.action)}
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-            {@html item.svg}
-          </svg>
-          {item.label}
+          <ActionIcon size={13} strokeWidth={1.9} aria-hidden="true" />
+          <span>{item.label}</span>
         </button>
       {/each}
       <button
@@ -518,10 +607,83 @@
         id="btnNewProject"
         onclick={() => store.openProjectDialog(null)}
       >
-        + Add project
+        <Plus size={13} strokeWidth={2.2} aria-hidden="true" />
+        <span>Add project</span>
       </button>
     </nav>
 
+    <!-- Hero KPI Strip -->
+    <section class="sw-hero-kpis" aria-label="Workspace highlights">
+      <div class="sw-kpi sw-kpi--lavender">
+        <div class="sw-kpi-head">
+          <span class="sw-kpi-label">Sprint completion</span>
+          <button
+            type="button"
+            class="sw-kpi-arrow"
+            aria-label="Jump to sprint summary"
+            style="border:0;"
+            onclick={() => focusPanel('health')}
+          >
+            <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        </div>
+        <div class="sw-kpi-value">{store.sprintPct}%</div>
+        <div class="sw-kpi-meta tabular">{store.completedTasksCount}/{store.allTasks.length} tasks done</div>
+      </div>
+
+      <div class="sw-kpi sw-kpi--butter">
+        <div class="sw-kpi-head">
+          <span class="sw-kpi-label">Active streak</span>
+          <button
+            type="button"
+            class="sw-kpi-arrow"
+            aria-label="Jump to contributions"
+            style="border:0;"
+            onclick={() => focusPanel('github')}
+          >
+            <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        </div>
+        <div class="sw-kpi-value">14d</div>
+        <div class="sw-kpi-meta tabular">{GH.total} contributions · 26w</div>
+      </div>
+
+      <div class="sw-kpi sw-kpi--bordered">
+        <div class="sw-kpi-head">
+          <span class="sw-kpi-label">Open tasks</span>
+          <button
+            type="button"
+            class="sw-kpi-arrow"
+            aria-label="Jump to tasks"
+            style="border:0;"
+            onclick={() => focusPanel('tasks')}
+          >
+            <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        </div>
+        <div class="sw-kpi-value">{store.openTasksCount}</div>
+        <div class="sw-kpi-meta tabular">across {store.projects.length} tracked repos</div>
+      </div>
+
+      <div class="sw-kpi sw-kpi--elevated">
+        <div class="sw-kpi-head">
+          <span class="sw-kpi-label">Open pull requests</span>
+          <button
+            type="button"
+            class="sw-kpi-arrow"
+            aria-label="Jump to pull requests"
+            style="border:0;"
+            onclick={() => focusPanel('prs')}
+          >
+            <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        </div>
+        <div class="sw-kpi-value">{DEMO_PRS.length}</div>
+        <div class="sw-kpi-meta">review &amp; CI queue</div>
+      </div>
+    </section>
+
+    <!-- 12-Column Modular Bento Grid -->
     {#if store.hasReceivedInit}
       <section
         bind:this={gridEl}
@@ -601,7 +763,10 @@
             class="btn btn--primary"
             id="btnAddFirstPanel"
             onclick={() => store.openLibrary()}
-          >Add panel</button>
+          >
+            <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+            <span>Add panel</span>
+          </button>
         </div>
       {/if}
     {:else}
@@ -624,8 +789,8 @@
         <span id="panelCountLabel">{panelCountLabel}</span>
       </div>
     </footer>
-  </div>
-</main>
+  </main>
+</div>
 
 <PanelLibraryDialog />
 <CommandPaletteDialog />

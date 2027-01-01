@@ -14,7 +14,7 @@ let pendingAction = null;
 
 const ALLOWED_SETTINGS = {
   showOnStartup: (v) => typeof v === "boolean",
-  theme: (v) => v === "skillway" || v === "graphite" || v === "daylight" || v === "nord",
+  theme: (v) => v === "split" || v === "obsidian",
   hueBackground: (v) => typeof v === "boolean",
   coloredCards: (v) => typeof v === "boolean",
   showProjectIcons: (v) => typeof v === "boolean",
@@ -25,7 +25,7 @@ function getMeridianConfig() {
   const config = vscode.workspace.getConfiguration("meridian");
   return {
     showOnStartup: config.get("showOnStartup", true),
-    theme: config.get("theme", "skillway"),
+    theme: config.get("theme", "split"),
     hueBackground: config.get("hueBackground", true),
     coloredCards: config.get("coloredCards", false),
     showProjectIcons: config.get("showProjectIcons", true),

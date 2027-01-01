@@ -1,4 +1,5 @@
 <script>
+  import { ArrowLeft, ArrowRight, GripVertical, X } from '@lucide/svelte';
   import { store } from '../store.svelte.js';
 
   let { id, idx, onmove, onremove } = $props();
@@ -12,7 +13,9 @@
       data-drag-handle={id}
       title="Drag to reorder"
       aria-label="Drag to reorder"
-    >⋮⋮</button>
+    >
+      <GripVertical size={13} strokeWidth={2} aria-hidden="true" />
+    </button>
     <button
       type="button"
       class="icon-ctrl"
@@ -20,7 +23,9 @@
       aria-label="Move left"
       disabled={idx === 0}
       onclick={() => onmove(id, -1)}
-    >←</button>
+    >
+      <ArrowLeft size={13} strokeWidth={2} aria-hidden="true" />
+    </button>
     <button
       type="button"
       class="icon-ctrl"
@@ -28,13 +33,17 @@
       aria-label="Move right"
       disabled={idx === store.panels.length - 1}
       onclick={() => onmove(id, 1)}
-    >→</button>
+    >
+      <ArrowRight size={13} strokeWidth={2} aria-hidden="true" />
+    </button>
     <button
       type="button"
       class="icon-ctrl icon-ctrl--del"
       title="Remove panel"
       aria-label="Remove panel"
       onclick={() => onremove(id)}
-    >×</button>
+    >
+      <X size={13} strokeWidth={2} aria-hidden="true" />
+    </button>
   </div>
 {/if}

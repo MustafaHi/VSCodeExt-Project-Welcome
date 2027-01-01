@@ -1,5 +1,13 @@
 <script>
+  import { FolderOpen, X } from '@lucide/svelte';
   import { store } from '../../store.svelte.js';
+
+  const COLOR_OPTIONS = [
+    { id: 'blue', label: 'Blue' },
+    { id: 'emerald', label: 'Emerald' },
+    { id: 'indigo', label: 'Indigo' },
+    { id: 'amber', label: 'Amber' },
+  ];
 
   let dialogEl = $state(null);
   let name = $state('');
@@ -67,19 +75,25 @@
   <form id="newProjectForm" onsubmit={handleSubmit}>
     <div class="dialog__head dialog__head--plain">
       <h2 id="newProjTitle">{isEditing ? 'Edit project' : 'Add project'}</h2>
-      <button type="button" class="esc" onclick={closeDialog}>Esc</button>
+      <button type="button" class="esc" onclick={closeDialog} aria-label="Close project dialog">
+        <X size={12} strokeWidth={2} aria-hidden="true" />
+        <span>Esc</span>
+      </button>
     </div>
 
-    <div style="margin-bottom: 12px;">
+    <div style="margin-bottom: 14px;">
       <button
         type="button"
         class="btn btn--subtle btn--sm"
         onclick={() => store.sendAction('pickFolderForProject')}
-      >Browse local folder…</button>
+      >
+        <FolderOpen size={13} strokeWidth={2} aria-hidden="true" />
+        <span>Browse local folder…</span>
+      </button>
     </div>
 
     <label class="field">
-      <span>Project name</span>
+      <span class="field__label">Project name</span>
       <input
         type="text"
         name="name"
@@ -90,7 +104,7 @@
     </label>
 
     <label class="field">
-      <span>Folder path (optional)</span>
+      <span class="field__label">Folder path (optional)</span>
       <input
         type="text"
         name="path"
@@ -99,26 +113,32 @@
       />
     </label>
 
-    <div class="field-row">
-      <label class="field">
-        <span>Branch</span>
-        <input
-          type="text"
-          name="branch"
-          bind:value={branch}
-          placeholder="main"
-        />
-      </label>
+    <label class="field">
+      <span class="field__label">Branch</span>
+      <input
+        type="text"
+        name="branch"
+        bind:value={branch}
+        placeholder="main"
+      />
+    </label>
 
-      <label class="field">
-        <span>Color</span>
-        <select name="color" bind:value={color}>
-          <option value="blue">Blue</option>
-          <option value="emerald">Emerald</option>
-          <option value="indigo">Indigo</option>
-          <option value="amber">Amber</option>
-        </select>
-      </label>
+    <div class="field">
+      <span class="field__label" id="projColorLabel">Accent color</span>
+      <div class="color-chips" role="group" aria-labelledby="projColorLabel">
+        {#each COLOR_OPTIONS as opt (opt.id)}
+          {const active = $derived(color === opt.id)}
+          <button
+            type="button"
+            class={['color-chip', active && 'is-active']}
+            aria-pressed={active}
+            onclick={() => { color = opt.id; }}
+          >
+            <span class={['color-chip__dot', `color-chip__dot--${opt.id}`]} aria-hidden="true"></span>
+            <span>{opt.label}</span>
+          </button>
+        {/each}
+      </div>
     </div>
 
     <div class="dialog__actions">

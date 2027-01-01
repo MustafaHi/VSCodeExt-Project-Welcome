@@ -1,9 +1,17 @@
 <script>
-  import { PROJECT_ICONS, isSamePath, projectProgress } from '../../data.js';
+  import { BookOpen, Layers, LayoutGrid, Zap } from '@lucide/svelte';
+  import { isSamePath, projectProgress } from '../../data.js';
   import { store } from '../../store.svelte.js';
   import PanelTools from '../PanelTools.svelte';
 
   let { id, idx, onmove, onremove } = $props();
+
+  const ICON_MAP = {
+    layers: Layers,
+    zap: Zap,
+    grid: LayoutGrid,
+    book: BookOpen,
+  };
 
   const isCards = $derived(store.projectsView === 'cards');
   const repoLabel = $derived(store.projects.length === 1 ? 'repository' : 'repositories');
@@ -51,7 +59,7 @@
     {const pct = $derived(projectProgress(p))}
     {const branchLabel = $derived(p.branch ? `${p.branch} · ` : '')}
     {const hasImgIcon = $derived(typeof p.iconDataUrl === 'string' && p.iconDataUrl.startsWith('data:image/'))}
-    {const svgIcon = $derived(p.icon && PROJECT_ICONS[p.icon] ? PROJECT_ICONS[p.icon] : null)}
+    {const IconComp = $derived(p.icon ? ICON_MAP[p.icon] || null : null)}
 
     <button
       type="button"
@@ -68,8 +76,8 @@
                 alt=""
                 style="width:16px;height:16px;object-fit:contain;border-radius:3px;"
               />
-            {:else if svgIcon}
-              {@html svgIcon}
+            {:else if IconComp}
+              <IconComp size={isCards ? 16 : 14} strokeWidth={2} />
             {:else}
               {p.name[0]?.toUpperCase() || '?'}
             {/if}

@@ -5,6 +5,19 @@ export const vscode =
     ? window.acquireVsCodeApi()
     : null;
 
+const LEGACY_THEME_MAP = {
+  skillway: "obsidian",
+  graphite: "obsidian",
+  nord: "obsidian",
+  daylight: "split",
+};
+
+function normalizeTheme(theme) {
+  if (THEMES.includes(theme)) return theme;
+  if (theme && LEGACY_THEME_MAP[theme]) return LEGACY_THEME_MAP[theme];
+  return DEFAULT_STATE.theme;
+}
+
 function mergeState(parsed) {
   const panels = Array.isArray(parsed?.panels)
     ? [...new Set(parsed.panels)].filter((id) => PANEL_IDS.has(id))
@@ -13,7 +26,7 @@ function mergeState(parsed) {
   return {
     ...structuredClone(DEFAULT_STATE),
     ...(parsed || {}),
-    theme: THEMES.includes(parsed?.theme) ? parsed.theme : DEFAULT_STATE.theme,
+    theme: normalizeTheme(parsed?.theme),
     customizing: false,
     panels,
     panelSizes:
@@ -52,6 +65,7 @@ export class WelcomeStore {
   projects = $state(structuredClone(DEFAULT_STATE.projects));
 
   // UI-only state fields
+  activeNav = $state("overview");
   activeWorkspace = $state(null);
   toastMessage = $state("");
   toastVisible = $state(false);
@@ -180,8 +194,12 @@ export class WelcomeStore {
     }, 2000);
   }
 
+  setActiveNav(nav) {
+    this.activeNav = String(nav || "overview");
+  }
+
   applyTheme(theme, persist = true) {
-    const nextTheme = THEMES.includes(theme) ? theme : DEFAULT_STATE.theme;
+    const nextTheme = normalizeTheme(theme);
     this.theme = nextTheme;
     if (typeof document !== "undefined") {
       document.documentElement.setAttribute("data-theme", nextTheme);
@@ -242,7 +260,7 @@ export class WelcomeStore {
   applyConfig(config) {
     if (!config) return;
     if (typeof config.showOnStartup === "boolean") this.showOnStartup = config.showOnStartup;
-    if (THEMES.includes(config.theme)) this.theme = config.theme;
+    if (config.theme) this.theme = normalizeTheme(config.theme);
     if (typeof config.hueBackground === "boolean") this.hueBg = config.hueBackground;
     if (typeof config.coloredCards === "boolean") this.coloredCards = config.coloredCards;
     if (typeof config.showProjectIcons === "boolean") this.showIcons = config.showProjectIcons;

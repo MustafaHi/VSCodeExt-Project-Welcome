@@ -1,6 +1,6 @@
 export const STORAGE_KEY = "meridian-welcome-ext-v1";
 
-export const THEMES = ["skillway", "graphite", "daylight", "nord"];
+export const THEMES = ["split", "obsidian"];
 
 export const PANEL_CATALOG = [
   { id: "projects", title: "Projects", desc: "Tracked repositories with list or card grid and optional icons.", span: "span-5", tone: "blue" },
@@ -23,7 +23,7 @@ export const PROJECT_ICONS = {
 };
 
 export const DEFAULT_STATE = {
-  theme: "skillway",
+  theme: "split",
   hueBg: true,
   coloredCards: false,
   showIcons: true,

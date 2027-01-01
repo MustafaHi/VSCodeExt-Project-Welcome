@@ -1,4 +1,5 @@
 <script>
+  import { Check, ExternalLink, Pencil, Plus, Trash2, X } from '@lucide/svelte';
   import { store } from '../../store.svelte.js';
   import PanelTools from '../PanelTools.svelte';
 
@@ -9,6 +10,7 @@
 
   const project = $derived(store.selectedProject);
   const doneCount = $derived(project ? project.tasks.filter((t) => t.done).length : 0);
+  const canSubmit = $derived(Boolean(newTaskTitle.trim() && project));
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -37,7 +39,7 @@
         {#if project.branch}
           <span class="mono">{project.branch}</span> ·
         {/if}
-        {doneCount}/{project.tasks.length} done
+        <span class="tab-num">{doneCount}/{project.tasks.length}</span> done
       </p>
     </div>
     <div style="display:flex;align-items:center;gap:6px;">
@@ -45,21 +47,28 @@
         type="button"
         class="btn btn--subtle btn--sm"
         onclick={() => store.sendAction('openFolder', { path: project.path || '' })}
-      >Open</button>
+      >
+        <ExternalLink size={12} strokeWidth={2} aria-hidden="true" />
+        <span>Open</span>
+      </button>
       <button
         type="button"
         class="icon-ctrl"
         title="Edit project"
         aria-label="Edit project"
         onclick={() => store.openProjectDialog(project)}
-      >✎</button>
+      >
+        <Pencil size={12} strokeWidth={2} aria-hidden="true" />
+      </button>
       <button
         type="button"
         class="icon-ctrl icon-ctrl--del"
         title="Delete project"
         aria-label="Delete project"
         onclick={() => store.deleteProject(project.id)}
-      >×</button>
+      >
+        <Trash2 size={12} strokeWidth={2} aria-hidden="true" />
+      </button>
       <PanelTools {id} {idx} {onmove} {onremove} />
     </div>
   </div>
@@ -74,7 +83,11 @@
             aria-pressed={t.done}
             aria-label={t.done ? `Mark "${t.title}" incomplete` : `Mark "${t.title}" complete`}
             onclick={() => store.toggleTask(t.id)}
-          >{t.done ? '✓' : ''}</button>
+          >
+            {#if t.done}
+              <Check size={11} strokeWidth={2.6} aria-hidden="true" />
+            {/if}
+          </button>
           <span class={['task-text', t.done && 'is-done']}>{t.title}</span>
         </div>
         <div class="task-row__right">
@@ -85,7 +98,9 @@
             title="Delete task"
             aria-label="Delete task"
             onclick={() => store.deleteTask(t.id)}
-          >×</button>
+          >
+            <X size={12} strokeWidth={2} aria-hidden="true" />
+          </button>
         </div>
       </div>
     {:else}
@@ -100,6 +115,9 @@
       bind:value={newTaskTitle}
       placeholder={`Add a task to ${project.name}…`}
     />
-    <button type="submit" class="btn btn--primary btn--sm">Add</button>
+    <button type="submit" class="btn btn--primary btn--sm" disabled={!canSubmit}>
+      <Plus size={13} strokeWidth={2.2} aria-hidden="true" />
+      <span>Add</span>
+    </button>
   </form>
 {/if}
