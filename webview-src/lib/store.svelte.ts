@@ -397,6 +397,14 @@ export class WelcomeStore {
     this.saveState();
   }
 
+  selectActiveWorkspaceProject(): boolean {
+    if (!this.activeWorkspace?.path) return false;
+    const active = this.projects.find((p) => isSamePath(p.path, this.activeWorkspace?.path));
+    if (!active || this.selectedProjectId === active.id) return false;
+    this.selectedProjectId = active.id;
+    return true;
+  }
+
   togglePinProject(id: string): void {
     const target = this.projects.find((p) => p.id === id);
     if (!target) return;
@@ -664,14 +672,19 @@ export class WelcomeStore {
       this.activeWorkspace = msg.activeWorkspace || null;
       this.applyConfig(msg.config);
       this.recentCommits = Array.isArray(msg.recentCommits) ? msg.recentCommits : [];
-      const changed = this.mergeDiscoveredProjects(msg.discoveredProjects || []);
+      let changed = this.mergeDiscoveredProjects(msg.discoveredProjects || []);
+      if (this.selectActiveWorkspaceProject()) changed = true;
       if (changed) this.saveState();
       this.hasReceivedInit = true;
       this.refreshing = false;
     } else if (msg.type === "discoveryUpdated") {
+      const prevPath = this.activeWorkspace?.path || "";
       this.activeWorkspace = msg.activeWorkspace || null;
       this.recentCommits = Array.isArray(msg.recentCommits) ? msg.recentCommits : [];
-      const changed = this.mergeDiscoveredProjects(msg.discoveredProjects || []);
+      let changed = this.mergeDiscoveredProjects(msg.discoveredProjects || []);
+      if (this.activeWorkspace?.path && !isSamePath(prevPath, this.activeWorkspace.path)) {
+        if (this.selectActiveWorkspaceProject()) changed = true;
+      }
       if (changed) this.saveState();
       if (this.refreshing) {
         this.refreshing = false;
