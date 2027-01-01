@@ -136,8 +136,21 @@ export class WelcomeStore {
     })
   );
 
+  recentProjects = $derived(
+    this.projects
+      .filter(
+        (p) =>
+          p.source === "manual" ||
+          Boolean(p.opened) ||
+          Boolean(p.pinned) ||
+          (p.tasks?.length || 0) > 0 ||
+          Boolean(this.activeWorkspace && isSamePath(p.path, this.activeWorkspace.path))
+      )
+      .sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0))
+  );
+
   selectedProject = $derived(
-    this.projects.find((p) => p.id === this.selectedProjectId) || this.sortedProjects[0] || null
+    this.projects.find((p) => p.id === this.selectedProjectId) || this.recentProjects[0] || null
   );
 
   panelCount = $derived(this.panels.length);
@@ -400,9 +413,17 @@ export class WelcomeStore {
   selectActiveWorkspaceProject(): boolean {
     if (!this.activeWorkspace?.path) return false;
     const active = this.projects.find((p) => isSamePath(p.path, this.activeWorkspace?.path));
-    if (!active || this.selectedProjectId === active.id) return false;
-    this.selectedProjectId = active.id;
-    return true;
+    if (!active) return false;
+    let changed = false;
+    if (!active.opened) {
+      active.opened = true;
+      changed = true;
+    }
+    if (this.selectedProjectId !== active.id) {
+      this.selectedProjectId = active.id;
+      changed = true;
+    }
+    return changed;
   }
 
   togglePinProject(id: string): void {
@@ -416,6 +437,7 @@ export class WelcomeStore {
   openProject(project: Project | null | undefined, newWindow = false): void {
     if (!project) return;
     this.selectedProjectId = project.id;
+    project.opened = true;
     project.lastOpened = Date.now();
     this.saveState();
     const targetPath = String(project.path || "").trim();

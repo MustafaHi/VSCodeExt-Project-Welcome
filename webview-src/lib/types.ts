@@ -36,6 +36,7 @@ export interface Project {
   icon: ProjectIcon | null;
   iconDataUrl: string | null;
   pinned?: boolean;
+  opened?: boolean;
   lastOpened?: number;
   source?: "manual" | "discovered";
   tasks: Task[];

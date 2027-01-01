@@ -1650,9 +1650,18 @@ kbd {
 }
 
 [data-theme="split"] .panel[data-panel-id="projects"] .proj-row.is-selected {
-  border-color: var(--sw-accent-primary);
-  background: color-mix(in srgb, var(--sw-accent-primary) 14%, var(--sw-bg-card-on-light));
-  box-shadow: inset 4px 0 0 var(--sw-accent-primary), inset 0 0 0 1px var(--sw-accent-primary), 0 8px 18px -10px rgba(18, 18, 22, 0.45);
+  border-color: var(--sw-obsidian-900);
+  background: #141418;
+  box-shadow: inset 3px 0 0 var(--sw-butter-300), 0 10px 22px -12px rgba(18, 18, 22, 0.58);
+}
+
+[data-theme="split"] .panel[data-panel-id="projects"] .proj-row.is-selected .bar > span {
+  background: var(--sw-butter-300);
+}
+
+[data-theme="split"] .panel[data-panel-id="projects"] .proj-row.is-selected .proj-branch,
+[data-theme="split"] .panel[data-panel-id="projects"] .proj-row.is-selected .proj-pct {
+  color: var(--sw-gray-300);
 }
 
 [data-theme="paper"] .proj-row.is-selected {

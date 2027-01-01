@@ -39,9 +39,11 @@
   const trimmedQuery = $derived(query.trim().toLowerCase());
 
   const filteredProjects = $derived.by(() => {
-    const list = store.sortedProjects;
-    if (!trimmedQuery) return list;
-    return list.filter(
+    if (!trimmedQuery) {
+      const recentIds = new Set(store.recentProjects.map((r) => r.id));
+      return store.sortedProjects.filter((p) => Boolean(p.pinned) || recentIds.has(p.id));
+    }
+    return store.sortedProjects.filter(
       (p) =>
         p.name.toLowerCase().includes(trimmedQuery) ||
         (p.branch || '').toLowerCase().includes(trimmedQuery) ||

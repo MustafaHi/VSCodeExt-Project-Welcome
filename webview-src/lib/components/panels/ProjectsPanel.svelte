@@ -89,7 +89,7 @@
 <div class="proj-merged-layout">
   <!-- Left: Projects selector -->
   <div class={['proj-list', isCards && 'is-cards']}>
-    {#each store.sortedProjects as p (p.id)}
+    {#each store.recentProjects as p (p.id)}
       {const sel = $derived(p.id === store.selectedProjectId)}
       {const isCurrentWs = $derived(Boolean(store.activeWorkspace && isSamePath(p.path, store.activeWorkspace.path)))}
       {const open = $derived((p.tasks || []).filter((t) => !t.done).length)}
