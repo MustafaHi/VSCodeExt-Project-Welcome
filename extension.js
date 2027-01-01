@@ -26,9 +26,15 @@ function activate(context) {
       activePanel?.webview.postMessage({ type: "openAddPanel" });
     }),
     vscode.commands.registerCommand("meridian.resetLayout", async () => {
-      await context.globalState.update(STATE_KEY, undefined);
+      // Only reset layout keys; keep the user's projects, tasks, notes and appearance.
       if (activePanel) {
         activePanel.webview.postMessage({ type: "resetLayout" });
+      } else {
+        const saved = context.globalState.get(STATE_KEY);
+        if (saved && typeof saved === "object") {
+          const { panels, panelSizes, customizing, ...rest } = saved;
+          await context.globalState.update(STATE_KEY, rest);
+        }
       }
       vscode.window.showInformationMessage("Meridian welcome layout reset.");
     })
@@ -193,7 +199,7 @@ function sendInitState(context, webview) {
     state: savedState,
     config: {
       showOnStartup: config.get("showOnStartup", true),
-      theme: config.get("theme", "graphite"),
+      theme: config.get("theme", "skillway"),
       hueBackground: config.get("hueBackground", true),
       coloredCards: config.get("coloredCards", false),
       showProjectIcons: config.get("showProjectIcons", true),

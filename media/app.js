@@ -7,7 +7,7 @@ const STORAGE_KEY = "meridian-welcome-ext-v1";
 const PANEL_CATALOG = [
   { id: "projects", title: "Projects", desc: "Tracked repositories with list or card grid and optional icons.", span: "span-5", tone: "blue" },
   { id: "tasks", title: "Workspace tasks", desc: "Checkable sprint tasks for the selected project with quick-add.", span: "span-7", tone: "indigo" },
-  { id: "github", title: "GitHub contributions", desc: "26-week emerald contribution heatmap and streak summary (demo).", span: "span-8", tone: "emerald" },
+  { id: "github", title: "GitHub contributions", desc: "26-week contribution heatmap and streak summary (demo).", span: "span-8", tone: "emerald" },
   { id: "health", title: "Sprint summary", desc: "Clean numeric progress readout with open and completed counts.", span: "span-4", tone: "teal" },
   { id: "velocity", title: "Weekly velocity", desc: "12-week bar chart showing completed story points.", span: "span-6", tone: "cyan" },
   { id: "prs", title: "Pull requests", desc: "Open demo pull requests with review and CI status.", span: "span-6", tone: "amber" },
@@ -23,7 +23,7 @@ const PROJECT_ICONS = {
 };
 
 const DEFAULT_STATE = {
-  theme: "graphite",
+  theme: "skillway",
   hueBg: true,
   coloredCards: false,
   showIcons: true,
@@ -144,7 +144,7 @@ function buildContributions() {
 
 const GH = buildContributions();
 let pendingPickedIcon = null;
-let state = loadLocalState();
+let state;
 let toastTimer = null;
 
 function loadLocalState() {
@@ -157,15 +157,44 @@ function loadLocalState() {
   }
 }
 
+const THEMES = ["skillway", "graphite", "daylight", "nord"];
+const PANEL_IDS = new Set(PANEL_CATALOG.map((p) => p.id));
+let hasReceivedInit = false;
+let notesSaveTimer = null;
+let paletteItems = [];
+
 function mergeState(parsed) {
+  const panels = Array.isArray(parsed?.panels)
+    ? [...new Set(parsed.panels)].filter((id) => PANEL_IDS.has(id))
+    : [...DEFAULT_STATE.panels];
   return {
     ...structuredClone(DEFAULT_STATE),
     ...(parsed || {}),
-    panels: Array.isArray(parsed?.panels) ? parsed.panels : [...DEFAULT_STATE.panels],
+    theme: THEMES.includes(parsed?.theme) ? parsed.theme : DEFAULT_STATE.theme,
+    customizing: false,
+    panels,
     panelSizes: parsed?.panelSizes && typeof parsed.panelSizes === "object" ? { ...parsed.panelSizes } : {},
     projects: Array.isArray(parsed?.projects) && parsed.projects.length ? parsed.projects : structuredClone(DEFAULT_STATE.projects),
   };
 }
+
+function projectProgress(p) {
+  if (!p.tasks?.length) return 0;
+  return Math.round((p.tasks.filter((t) => t.done).length / p.tasks.length) * 100);
+}
+
+// Resets only layout (panel order, sizes, customize mode). Projects, tasks, notes and appearance are kept.
+function resetLayout() {
+  renderGridWithFlip(() => {
+    state.panels = [...DEFAULT_STATE.panels];
+    state.panelSizes = {};
+    state.customizing = false;
+    saveState();
+  });
+  showToast("Layout reset");
+}
+
+state = loadLocalState();
 
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
@@ -258,7 +287,7 @@ function renderPanel(def, idx) {
       const sel = p.id === state.selectedProjectId;
       const dotCls = p.status === "Active" ? "status-dot--active" : p.status === "Review" ? "status-dot--review" : "status-dot--paused";
       const open = p.tasks.filter((t) => !t.done).length;
-      const colorAttr = p.color ? `data-proj-color="${p.color}"` : "";
+      const colorAttr = p.color ? `data-proj-color="${escHtml(p.color)}"` : "";
 
       if (isCards) {
         return `
@@ -271,8 +300,8 @@ function renderPanel(def, idx) {
               </span>
             </span>
             <span class="proj-card-foot">
-              <span class="bar"><span style="width:${p.progress}%"></span></span>
-              <span class="proj-pct tab-num">${p.progress}%</span>
+              <span class="bar"><span style="width:${projectProgress(p)}%"></span></span>
+              <span class="proj-pct tab-num">${projectProgress(p)}%</span>
             </span>
           </button>`;
       }
@@ -286,8 +315,8 @@ function renderPanel(def, idx) {
               <span class="proj-branch">${escHtml(p.branch)} · ${open} open</span>
             </span>
           </span>
-          <span class="bar"><span style="width:${p.progress}%"></span></span>
-          <span class="proj-pct tab-num">${p.progress}%</span>
+          <span class="bar"><span style="width:${projectProgress(p)}%"></span></span>
+          <span class="proj-pct tab-num">${projectProgress(p)}%</span>
         </button>`;
     }).join("");
     return `
@@ -370,7 +399,7 @@ function renderPanel(def, idx) {
     const all = state.projects.flatMap((p) => p.tasks);
     const done = all.filter((t) => t.done).length;
     const open = all.length - done;
-    const pct = all.length ? Math.round((done / all.length) * 30 + 68) : 92;
+    const pct = all.length ? Math.round((done / all.length) * 100) : 0;
     return `
       <div class="panel__head">
         <div>
@@ -381,7 +410,7 @@ function renderPanel(def, idx) {
       </div>
       <div class="kpi-top-row">
         <div class="kpi-value tab-num">${Math.min(100, pct)}%</div>
-        <span class="pill pill--ok tab-num">+12%</span>
+        <span class="pill tab-num">${done}/${all.length} tasks</span>
       </div>
       <div class="kpi-track"><span style="width:${Math.min(100, pct)}%"></span></div>
       <div class="kpi-grid">
@@ -545,7 +574,7 @@ function renderGrid() {
       const resizeHandle = state.customizing
         ? `<div class="panel__resize-handle" data-resize="${def.id}" role="slider" tabindex="0" aria-label="Resize ${escHtml(def.title)} width" aria-valuemin="3" aria-valuemax="12" aria-valuenow="${currentSpan}" title="Drag to resize · Double-click or Enter to reset"></div>`
         : "";
-      return `<article class="panel ${spanClass}" data-panel-id="${def.id}" data-hue-tone="${def.tone || "slate"}" draggable="true" ${inlineStyle}>${renderPanel(def, idx)}${resizeHandle}</article>`;
+      return `<article class="panel ${spanClass}" data-panel-id="${def.id}" data-hue-tone="${def.tone || "slate"}" draggable="${state.customizing ? "true" : "false"}" ${inlineStyle}>${renderPanel(def, idx)}${resizeHandle}</article>`;
     })
     .join("");
 
@@ -558,12 +587,14 @@ function renderGrid() {
     p.tasks.unshift({ id: `t-${Date.now()}`, title: val, tag: "task", done: false });
     saveState();
     renderGrid();
+    document.getElementById("inlineTaskInput")?.focus();
     showToast(`Added task to ${p.name}`);
   });
 
   document.getElementById("notesArea")?.addEventListener("input", (e) => {
     state.notes = e.target.value;
-    saveState();
+    clearTimeout(notesSaveTimer);
+    notesSaveTimer = setTimeout(saveState, 400);
   });
 
   grid.querySelectorAll(".gh-cell[title]").forEach((cell) => {
@@ -613,7 +644,7 @@ function renderLibrary() {
 function openPalette() {
   const d = document.getElementById("commandDialog");
   const input = document.getElementById("paletteInput");
-  if (!d || !input) return;
+  if (!d || !input || d.open) return;
   input.value = "";
   renderPalette("");
   d.showModal();
@@ -628,6 +659,7 @@ function getCommands() {
     { label: `Toggle hue background (${state.hueBg ? "on" : "off"})`, group: "style", run: () => { state.hueBg = !state.hueBg; applyVisualFlags(); updateSetting("hueBackground", state.hueBg); } },
     { label: `Toggle project icons (${state.showIcons ? "on" : "off"})`, group: "style", run: () => { state.showIcons = !state.showIcons; applyVisualFlags(); updateSetting("showProjectIcons", state.showIcons); renderGrid(); } },
     { label: `Projects view: ${state.projectsView === "cards" ? "List" : "Cards"}`, group: "layout", run: () => { state.projectsView = state.projectsView === "cards" ? "list" : "cards"; saveState(); updateSetting("projectsView", state.projectsView); renderGrid(); } },
+    { label: "Theme: Skillway", group: "theme", run: () => applyTheme("skillway") },
     { label: "Theme: Graphite", group: "theme", run: () => applyTheme("graphite") },
     { label: "Theme: Daylight", group: "theme", run: () => applyTheme("daylight") },
     { label: "Theme: Nord", group: "theme", run: () => applyTheme("nord") },
@@ -647,6 +679,7 @@ function renderPalette(q) {
   if (!list) return;
   const term = q.trim().toLowerCase();
   const items = getCommands().filter((c) => !term || c.label.toLowerCase().includes(term) || c.group.toLowerCase().includes(term));
+  paletteItems = items;
   list.innerHTML = items.map((c, i) => `
     <button type="button" class="palette-item" data-cmd="${i}">
       <span>${escHtml(c.label)}</span>
@@ -680,14 +713,7 @@ function bindEvents() {
     updateSetting("showProjectIcons", state.showIcons);
     renderGrid();
   });
-  document.getElementById("btnResetLayout")?.addEventListener("click", () => {
-    localStorage.removeItem(STORAGE_KEY);
-    state = structuredClone(DEFAULT_STATE);
-    applyTheme(state.theme);
-    applyVisualFlags();
-    renderGrid();
-    showToast("Layout reset");
-  });
+  document.getElementById("btnResetLayout")?.addEventListener("click", resetLayout);
   document.getElementById("btnCustomize")?.addEventListener("click", () => {
     state.customizing = !state.customizing;
     saveState();
@@ -701,6 +727,25 @@ function bindEvents() {
   });
   document.getElementById("btnCommand")?.addEventListener("click", openPalette);
   document.getElementById("paletteInput")?.addEventListener("input", (e) => renderPalette(e.target.value));
+  document.getElementById("paletteInput")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && paletteItems[0]) {
+      e.preventDefault();
+      document.getElementById("commandDialog")?.close();
+      paletteItems[0].run();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      document.querySelector("#paletteList .palette-item")?.focus();
+    }
+  });
+  document.getElementById("paletteList")?.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const items = [...document.querySelectorAll("#paletteList .palette-item")];
+    const idx = items.indexOf(document.activeElement);
+    if (idx < 0) return;
+    e.preventDefault();
+    if (e.key === "ArrowUp" && idx === 0) document.getElementById("paletteInput")?.focus();
+    else items[Math.min(items.length - 1, Math.max(0, idx + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
+  });
 
   document.getElementById("btnNewProject")?.addEventListener("click", () => {
     pendingPickedIcon = null;
@@ -728,7 +773,6 @@ function bindEvents() {
       color: String(fd.get("color") || "blue"),
       icon: null,
       iconDataUrl: pendingPickedIcon,
-      progress: 12,
       tasks: [{ id: `t-${Date.now()}`, title: "Plan initial milestone", tag: "setup", done: false }],
     });
     pendingPickedIcon = null;
@@ -755,8 +799,14 @@ function bindEvents() {
   document.querySelectorAll("[data-close-dialog]").forEach((btn) => {
     btn.addEventListener("click", () => btn.closest("dialog")?.close());
   });
+  // Light-dismiss only when the click lands on the backdrop, not the dialog's own padding.
   document.querySelectorAll("dialog").forEach((d) => {
-    d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+    d.addEventListener("click", (e) => {
+      if (e.target !== d) return;
+      const r = d.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!inside) d.close();
+    });
   });
 
   document.addEventListener("click", (e) => {
@@ -852,10 +902,12 @@ function bindEvents() {
     if (!msg || !msg.type) return;
 
     if (msg.type === "init") {
+      const keepCustomizing = hasReceivedInit && state.customizing;
       if (msg.state) state = mergeState(msg.state);
+      state.customizing = keepCustomizing;
       if (msg.config) {
         state.showOnStartup = msg.config.showOnStartup;
-        state.theme = msg.config.theme || state.theme;
+        state.theme = THEMES.includes(msg.config.theme) ? msg.config.theme : state.theme;
         state.hueBg = msg.config.hueBackground;
         state.coloredCards = msg.config.coloredCards;
         state.showIcons = msg.config.showProjectIcons;
@@ -864,6 +916,7 @@ function bindEvents() {
       }
       applyTheme(state.theme, false);
       applyVisualFlags(false);
+      hasReceivedInit = true;
       renderGrid();
     } else if (msg.type === "openNewProject") {
       pendingPickedIcon = null;
@@ -872,11 +925,7 @@ function bindEvents() {
       renderLibrary();
       document.getElementById("panelLibraryDialog")?.showModal();
     } else if (msg.type === "resetLayout") {
-      state = structuredClone(DEFAULT_STATE);
-      applyTheme(state.theme, false);
-      applyVisualFlags(false);
-      renderGrid();
-      showToast("Layout reset");
+      resetLayout();
     } else if (msg.type === "projectPicked" && msg.project) {
       const nameEl = document.getElementById("newProjName");
       const pathEl = document.getElementById("newProjPath");
@@ -1035,7 +1084,7 @@ function bindGridInteractions() {
   // Drag-and-drop card reordering
   grid.addEventListener("dragstart", (e) => {
     const panel = e.target.closest(".panel[data-panel-id]");
-    if (!panel || activeResize) {
+    if (!state.customizing || !panel || activeResize) {
       e.preventDefault();
       return;
     }
@@ -1110,6 +1159,11 @@ function bindGridInteractions() {
 
 applyTheme(state.theme, false);
 applyVisualFlags(false);
-renderGrid();
 bindEvents();
-vscode?.postMessage({ type: "ready" });
+if (vscode) {
+  // Wait for saved state from the extension to avoid flashing default panels; fall back if it never arrives.
+  vscode.postMessage({ type: "ready" });
+  setTimeout(() => { if (!hasReceivedInit) renderGrid(); }, 1000);
+} else {
+  renderGrid();
+}

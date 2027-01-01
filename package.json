@@ -54,11 +54,12 @@
         "meridian.theme": {
           "type": "string",
           "enum": [
+            "skillway",
             "graphite",
             "daylight",
             "nord"
           ],
-          "default": "graphite",
+          "default": "skillway",
           "description": "Default dashboard color palette."
         },
         "meridian.hueBackground": {
