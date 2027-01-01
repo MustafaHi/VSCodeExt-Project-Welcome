@@ -1,9 +1,21 @@
 {
   "name": "meridian-welcome",
   "displayName": "Meridian — Project Welcome",
-  "description": "Replaces the built-in VS Code welcome screen with a modular project management dashboard, GitHub contributions, and customizable panels.",
+  "description": "Replaces the built-in VS Code welcome screen with a zero-setup local project launcher, pinned Quick Open cards, merged project tasks, local Git activity, and 5 customizable themes.",
   "version": "0.1.0",
   "publisher": "meridian",
+  "icon": "media/icon.png",
+  "license": "MIT",
+  "keywords": [
+    "welcome",
+    "dashboard",
+    "projects",
+    "launcher",
+    "quick open",
+    "git",
+    "tasks",
+    "start page"
+  ],
   "engines": {
     "vscode": "^1.85.0"
   },
