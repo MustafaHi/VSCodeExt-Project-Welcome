@@ -2,6 +2,8 @@
 
 Replaces the default VS Code Welcome tab with a zero-setup local project launcher and customizable bento dashboard built on real local data.
 
+![Meridian — Project Welcome dashboard preview](media/preview.webp)
+
 ## Features
 - **Zero-Setup Local Discovery**: Automatically scans common project directories (`~/Projects`, `~/Documents/Projects`, `~/Code`, `~/dev`, `~/repos`)—or custom paths in `meridian.scanFolders`—up to 2 levels deep for Git repositories, detects `.git/HEAD` branches and local icons (32 KB cap), and remembers every opened workspace.
 - **Quick Open Cards**: Dedicated **Pinned** row and **Projects** row with live filtering, one-click open (current or new window), and pin/unpin toggles.
