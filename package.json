@@ -73,10 +73,13 @@
           "type": "string",
           "enum": [
             "split",
-            "obsidian"
+            "obsidian",
+            "paper",
+            "forest",
+            "sunset"
           ],
           "default": "split",
-          "description": "Default dashboard surface theme (Split Editorial or Obsidian Mono)."
+          "description": "Default dashboard surface theme (Split Editorial, Obsidian Mono, Paper Light, Forest Slate, or Warm Ember)."
         },
         "meridian.hueBackground": {
           "type": "boolean",

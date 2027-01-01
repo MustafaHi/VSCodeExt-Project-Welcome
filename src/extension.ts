@@ -31,7 +31,7 @@ const DEFAULT_SCAN_ROOTS = [
   "repos",
 ];
 
-type ThemeMode = "split" | "obsidian";
+type ThemeMode = "split" | "obsidian" | "paper" | "forest" | "sunset";
 type ProjectsView = "list" | "cards";
 
 interface MeridianConfig {
@@ -81,9 +81,11 @@ let activePanel: vscode.WebviewPanel | undefined;
 let webviewReady = false;
 let pendingAction: string | null = null;
 
+const THEME_MODES = new Set<string>(["split", "obsidian", "paper", "forest", "sunset"]);
+
 const ALLOWED_SETTINGS: Record<string, (v: unknown) => boolean> = {
   showOnStartup: (v) => typeof v === "boolean",
-  theme: (v) => v === "split" || v === "obsidian",
+  theme: (v) => typeof v === "string" && THEME_MODES.has(v),
   hueBackground: (v) => typeof v === "boolean",
   coloredCards: (v) => typeof v === "boolean",
   showProjectIcons: (v) => typeof v === "boolean",

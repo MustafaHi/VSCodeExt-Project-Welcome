@@ -1,4 +1,4 @@
-export type ThemeMode = "split" | "obsidian";
+export type ThemeMode = "split" | "obsidian" | "paper" | "forest" | "sunset";
 export type ProjectsView = "list" | "cards";
 export type ProjectColor = "blue" | "emerald" | "indigo" | "amber";
 export type ProjectIcon = "layers" | "zap" | "grid" | "book";

@@ -106,6 +106,7 @@
         <button
           type="button"
           class="proj-select"
+          aria-pressed={sel}
           onclick={() => store.selectProject(p.id)}
         >
           <span class="proj-main">

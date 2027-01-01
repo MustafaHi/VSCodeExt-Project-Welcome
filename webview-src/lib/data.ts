@@ -10,7 +10,7 @@ import type {
 
 export const STORAGE_KEY = "meridian-welcome-ext-v1";
 
-export const THEMES: readonly ThemeMode[] = ["split", "obsidian"];
+export const THEMES: readonly ThemeMode[] = ["split", "obsidian", "paper", "forest", "sunset"];
 
 export const LEGACY_DEMO_IDS = new Set(["aurora", "pulse", "meridian", "atlas"]);
 

@@ -3,7 +3,9 @@
   import type { Component } from 'svelte';
   import {
     ArrowUpRight,
+    Check,
     CheckSquare,
+    ChevronDown,
     Clock,
     FilePlus2,
     FileText,
@@ -79,7 +81,18 @@
   const THEME_OPTIONS: readonly { id: ThemeMode; label: string }[] = [
     { id: 'split', label: 'Split' },
     { id: 'obsidian', label: 'Obsidian' },
+    { id: 'paper', label: 'Paper' },
+    { id: 'forest', label: 'Forest' },
+    { id: 'sunset', label: 'Ember' },
   ];
+
+  const THEME_LABELS: Record<ThemeMode, string> = {
+    split: 'Split Editorial',
+    obsidian: 'Obsidian Mono',
+    paper: 'Paper Light',
+    forest: 'Forest Slate',
+    sunset: 'Warm Ember',
+  };
 
   const NAV_ITEMS: readonly NavItem[] = [
     { id: 'overview', label: 'Overview', panel: null, Icon: LayoutGrid },
@@ -98,6 +111,8 @@
   ];
 
   let gridEl = $state<HTMLElement | null>(null);
+  let themeMenuEl = $state<HTMLElement | null>(null);
+  let themeMenuOpen = $state(false);
   let initialEnter = $state(true);
   let draggedId = $state<PanelId | null>(null);
   let dragOverId = $state<PanelId | null>(null);
@@ -110,9 +125,15 @@
   let resizeRafId: number | null = null;
   let lastResizePoint: { x: number; y: number } | null = null;
 
-  const statusTheme = $derived(
-    store.theme === 'obsidian' ? 'Obsidian Mono' : 'Split Editorial'
+  const statusTheme = $derived(THEME_LABELS[store.theme] ?? 'Split Editorial');
+  const activeThemeShort = $derived(
+    THEME_OPTIONS.find((t) => t.id === store.theme)?.label ?? 'Split'
   );
+
+  function selectTheme(id: ThemeMode) {
+    store.applyTheme(id);
+    themeMenuOpen = false;
+  }
   const panelCountLabel = $derived(
     `${store.panelCount} panel${store.panelCount === 1 ? '' : 's'}`
   );
@@ -430,7 +451,17 @@
   function handleDocumentKeydown(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
+      themeMenuOpen = false;
       store.openPalette();
+    } else if (e.key === 'Escape' && themeMenuOpen) {
+      themeMenuOpen = false;
+    }
+  }
+
+  function handleDocumentPointerDown(e: PointerEvent) {
+    if (!themeMenuOpen || !themeMenuEl) return;
+    if (!themeMenuEl.contains(e.target as Node | null)) {
+      themeMenuOpen = false;
     }
   }
 
@@ -464,6 +495,7 @@
 
 <svelte:document
   onkeydown={handleDocumentKeydown}
+  onpointerdown={handleDocumentPointerDown}
   onvisibilitychange={handleVisibilityChange}
 />
 
@@ -547,18 +579,40 @@
       </div>
 
       <div class="sw-topbar-group">
-        <div class="sw-theme-switcher" role="group" aria-label="Surface mode">
-          {#each THEME_OPTIONS as t (t.id)}
-            {const active = $derived(store.theme === t.id)}
-            <button
-              type="button"
-              class={['sw-theme-btn', active && 'is-active']}
-              aria-pressed={active}
-              onclick={() => store.applyTheme(t.id)}
-            >
-              <span class={['dot-swatch', `dot-swatch--${t.id}`]}></span>{t.label}
-            </button>
-          {/each}
+        <div class="sw-theme-menu" bind:this={themeMenuEl}>
+          <button
+            type="button"
+            class={['bar-btn', 'sw-theme-trigger', themeMenuOpen && 'is-open']}
+            aria-haspopup="menu"
+            aria-expanded={themeMenuOpen}
+            aria-label={`Theme: ${statusTheme}`}
+            onclick={() => { themeMenuOpen = !themeMenuOpen; }}
+          >
+            <span class={['dot-swatch', `dot-swatch--${store.theme}`]}></span>
+            <span>{activeThemeShort}</span>
+            <ChevronDown size={12} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+
+          {#if themeMenuOpen}
+            <div class="sw-theme-popover" role="menu" aria-label="Choose theme">
+              {#each THEME_OPTIONS as t (t.id)}
+                {const active = $derived(store.theme === t.id)}
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={active}
+                  class={['sw-theme-option', active && 'is-active']}
+                  onclick={() => selectTheme(t.id)}
+                >
+                  <span class={['dot-swatch', `dot-swatch--${t.id}`]}></span>
+                  <span class="sw-theme-option__label">{THEME_LABELS[t.id]}</span>
+                  {#if active}
+                    <Check size={13} strokeWidth={2.4} aria-hidden="true" />
+                  {/if}
+                </button>
+              {/each}
+            </div>
+          {/if}
         </div>
 
         <button
